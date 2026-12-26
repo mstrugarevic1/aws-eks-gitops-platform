@@ -18,11 +18,12 @@ creating the matching `terraform/environments/<env>.tfvars` file.
 10. [Install ArgoCD](#10-install-argocd)
 11. [Configure GitOps Values](#11-configure-gitops-values)
 12. [Give ArgoCD Repository Access](#12-give-argocd-repository-access)
-13. [Apply The Root Application](#13-apply-the-root-application)
-14. [Expected Deployment Flow](#14-expected-deployment-flow)
-15. [Verify The Deployment](#15-verify-the-deployment)
-16. [Destroy](#16-destroy)
-17. [Deployment Verification Checklist](#17-deployment-verification-checklist)
+13. [Set The Staging And Production Domain](#13-set-the-staging-and-production-domain)
+14. [Apply The Root Application](#14-apply-the-root-application)
+15. [Expected Deployment Flow](#15-expected-deployment-flow)
+16. [Verify The Deployment](#16-verify-the-deployment)
+17. [Destroy](#17-destroy)
+18. [Deployment Verification Checklist](#18-deployment-verification-checklist)
 
 ## 1. Prerequisites
 
@@ -38,7 +39,11 @@ This checks for `aws`, `terraform`, `kubectl`, `helm`, `jq`, `python3`,
 Required before continuing:
 
 - AWS credentials in the shell that can call `aws sts get-caller-identity`.
-- Terraform CLI and the command-line tools checked by `make prerequisites`.
+- Terraform 1.11 or newer and the other command-line tools checked by
+  `make prerequisites`.
+- A fork of this repository. ArgoCD reads from the remote repository, so set
+  `repoURL` in `gitops/environments/<env>/environment.json` to your fork before
+  [step 11](#11-configure-gitops-values).
 - A target AWS account where the deployment role already exists.
 - ACM certificate ARNs if AWS Client VPN is enabled.
 
@@ -51,6 +56,8 @@ Optional:
 
 If `make prerequisites` fails on AWS credentials, fix the local AWS profile or
 session before running Terraform.
+
+EKS, the NAT Gateway, RDS, Client VPN, and the ALB cost money while they run.
 
 ## 2. Credentials And Permissions
 
@@ -89,7 +96,7 @@ aws sts assume-role \
   --output text
 ```
 
-ArgoCD repository access is configured later in
+ArgoCD access to a private repository is configured later in
 [Give ArgoCD Repository Access](#12-give-argocd-repository-access).
 
 ## 3. Networking Requirements
@@ -279,6 +286,9 @@ make plan ENV=dev
 make apply ENV=dev
 ```
 
+Each environment keeps its own Terraform data in
+`terraform/stack/.terraform/<env>`, so run `make init` once for every `ENV`.
+
 Read the plan before applying. A new environment should show VPC, subnets,
 routing, EKS, managed node groups, Client VPN when enabled, RDS, ECR, IAM,
 IRSA roles, Secrets Manager entries, and CloudWatch resources.
@@ -293,7 +303,7 @@ Terraform creates the endpoint:
 
 ```bash
 aws ec2 export-client-vpn-client-configuration \
-  --client-vpn-endpoint-id "$(cd terraform/stack && terraform output -raw client_vpn_endpoint_id)" \
+  --client-vpn-endpoint-id "$(cd terraform/stack && TF_DATA_DIR=.terraform/dev terraform output -raw client_vpn_endpoint_id)" \
   --output text > /tmp/client-vpn-dev.ovpn
 
 cat >> /tmp/client-vpn-dev.ovpn <<'EOF'
@@ -313,7 +323,13 @@ make kubeconfig ENV=dev
 kubectl get nodes
 ```
 
-The Makefile reads cluster name and region from Terraform outputs.
+The Makefile reads the cluster name, region, and deployment role from Terraform
+outputs. Terraform creates the cluster with `deployment_role_arn`, so only that
+role has access to the Kubernetes API, and `kubectl` assumes it on every call.
+
+If `kubectl` returns `Unauthorized`, the shell identity cannot assume the
+deployment role. Check the trust policy as described in
+[Credentials And Permissions](#2-credentials-and-permissions).
 
 If `kubectl` times out, check the cluster endpoint mode and Client VPN endpoint:
 
@@ -359,8 +375,33 @@ make set-image-tag ENV=dev TAG=0.1.0
 `set-image-tag` updates GitOps environment config and renders manifests.
 
 Optional CI path: `.github/workflows/build-app.yml` can build and push the image
-manually through GitHub Actions. It requires GitHub variables for
-`AWS_ECR_PUSH_ROLE_ARN`, `AWS_REGION`, and `ECR_REPOSITORY_NAME`.
+manually through GitHub Actions. Apply `terraform/foundation` once per AWS
+account first, with credentials for that account. It creates the GitHub OIDC
+provider and the ECR push role. Set these variables for the target environment:
+
+- `github_repo`: your repository as `owner/name`
+- `github_environment`: the GitHub Environment name, for example `dev`
+- `ecr_repository_name`: `<project>-<environment>/example-app`
+- `aws_region`: the same Region as in the environment tfvars file
+
+Foundation has no remote backend, so its state is local. Use a separate state
+file for each account and keep it:
+
+```bash
+terraform -chdir=terraform/foundation init
+terraform -chdir=terraform/foundation apply -state=dev.tfstate \
+  -var github_repo=<owner>/aws-eks-gitops-platform \
+  -var github_environment=dev \
+  -var ecr_repository_name=my-platform-dev/example-app \
+  -var aws_region=us-east-1
+```
+
+Create a GitHub Environment with the same name as `ENV` and set these variables
+in it:
+
+- `AWS_ECR_PUSH_ROLE_ARN`: the `ecr_push_role_arn` output of foundation
+- `AWS_REGION`: `aws_region` from the environment tfvars file
+- `ECR_REPOSITORY_NAME`: the `ecr_repository_name` output of `terraform/stack`
 
 ## 10. Install ArgoCD
 
@@ -402,8 +443,10 @@ ArgoCD reconciles from the remote Git repository, not the local working tree.
 
 ## 12. Give ArgoCD Repository Access
 
-Required for private repositories. Create a deploy key outside this repository
-and register it:
+Needed only for a private repository with an SSH `repoURL`. Skip this step for a
+public HTTPS repository, which is the default.
+
+Create a deploy key outside this repository and register it:
 
 ```bash
 make configure-argocd-repository ENV=dev SSH_KEY_FILE=~/.ssh/argocd_deploy_key
@@ -411,18 +454,29 @@ make configure-argocd-repository ENV=dev SSH_KEY_FILE=~/.ssh/argocd_deploy_key
 
 The private key is read by `kubectl` and is not written to the repository.
 
-For a public HTTPS repository, repository credentials are not required. Make
-sure `repoURL` in `gitops/environments/dev/environment.json` uses the public
-HTTPS URL.
-
-If ArgoCD Applications stay `Unknown`, check repository credentials:
+If ArgoCD Applications stay `Unknown`, check `repoURL` and the repository
+credentials:
 
 ```bash
 kubectl -n argocd get secret -l argocd.argoproj.io/secret-type=repository
 kubectl -n argocd logs deploy/argocd-repo-server --tail=50
 ```
 
-## 13. Apply The Root Application
+## 13. Set The Staging And Production Domain
+
+Skip this step for `dev`, which uses the ALB hostname over HTTP.
+
+In `gitops/apps/example-app/chart/values-<env>.yaml` set:
+
+- `ingress.host`: the domain name of the application
+- `ingress.certificateArn`: an ACM certificate for that name, in the same Region
+  as the cluster
+
+Commit and push the change. After the ALB exists, create a DNS record that points
+the host to the ALB hostname. [Step 16](#16-verify-the-deployment) shows how to
+read it.
+
+## 14. Apply The Root Application
 
 Apply the root ArgoCD Application:
 
@@ -455,7 +509,7 @@ git push
 
 Then let ArgoCD sync again.
 
-## 14. Expected Deployment Flow
+## 15. Expected Deployment Flow
 
 The expected flow is:
 
@@ -473,7 +527,7 @@ The expected flow is:
    Applications.
 9. `make verify ENV=dev` passes.
 
-## 15. Verify The Deployment
+## 16. Verify The Deployment
 
 Run the read-only verification script:
 
@@ -495,7 +549,42 @@ kubectl get ingress -A
 node readiness, ArgoCD Applications, External Secrets, application Deployment,
 Service, optional Ingress, and observability pods/PVCs.
 
-## 16. Destroy
+Read the ALB hostname from the Ingress and call the application:
+
+```bash
+ALB_HOST="$(kubectl -n example-app get ingress dev-example-app-example-app \
+  -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')"
+curl -i "http://${ALB_HOST}/healthz"
+curl -i "http://${ALB_HOST}/readyz"
+```
+
+The Ingress name starts with the environment name. For `staging` and
+`production` the ALB accepts only the configured host:
+
+```bash
+curl -i https://<ingress.host>/healthz
+curl -i https://<ingress.host>/readyz
+```
+
+Open the ArgoCD UI at `https://localhost:8080` as `admin`. It uses a self-signed
+certificate:
+
+```bash
+kubectl -n argocd get secret argocd-initial-admin-secret \
+  -o jsonpath='{.data.password}' | base64 --decode
+kubectl -n argocd port-forward svc/argocd-server 8080:443
+```
+
+Open Grafana at `http://localhost:3000` as `admin`. The Service and Secret names
+start with the environment name:
+
+```bash
+kubectl -n observability get secret dev-observability-vm-stack-grafana \
+  -o jsonpath='{.data.admin-password}' | base64 --decode
+kubectl -n observability port-forward svc/dev-observability-vm-stack-grafana 3000:80
+```
+
+## 17. Destroy
 
 Destroy Kubernetes-managed AWS resources before Terraform tears down the VPC:
 
@@ -507,6 +596,20 @@ make destroy ENV=dev
 
 Wait until ingresses and load balancers are gone before destroying Terraform
 resources.
+
+If `make destroy-gitops` stops because PVCs remain, delete them before
+`make destroy`. Warning: this permanently deletes the stored logs and metrics.
+
+```bash
+kubectl -n observability get pvc
+kubectl -n observability delete pvc --all
+kubectl get pv
+```
+
+Repeat `kubectl get pv` until no volume with an `observability` claim is listed.
+The EBS CSI driver deletes the EBS volumes and needs the running cluster for
+that. Then run `make destroy-gitops ENV=dev` again, and `make destroy ENV=dev`
+after it passes.
 
 If RDS deletion protection blocks destroy, set these values, apply them, then
 destroy:
@@ -530,6 +633,9 @@ Useful post-destroy checks:
 aws elbv2 describe-load-balancers
 aws rds describe-db-instances
 aws eks list-clusters
+aws ec2 describe-volumes \
+  --filters Name=tag:ebs.csi.aws.com/cluster,Values=true \
+  --query 'Volumes[].[VolumeId,State,Size]'
 ```
 
 Destroy the Terraform backend only after the environment state is no longer
@@ -539,9 +645,10 @@ needed:
 ./bootstrap/destroy-bootstrap.sh my-platform dev us-east-1 DELETE_TERRAFORM_BACKEND
 ```
 
-## 17. Deployment Verification Checklist
+## 18. Deployment Verification Checklist
 
 - [ ] `make prerequisites` passes.
+- [ ] `repoURL` in `gitops/environments/dev/environment.json` points to your fork.
 - [ ] `terraform/environments/dev.tfvars` exists and contains real values.
 - [ ] `make bootstrap ENV=dev AWS_REGION=us-east-1 PROJECT=my-platform` wrote
       `bootstrap/backend-dev.hcl`.
@@ -558,8 +665,10 @@ needed:
 - [ ] `make configure-gitops-values ENV=dev` and
       `make gitops-validate ENV=dev` completed.
 - [ ] GitOps changes under `gitops/` were committed and pushed.
-- [ ] Private repository access was registered with
-      `make configure-argocd-repository ENV=dev SSH_KEY_FILE=...`, or the repo
-      is public over HTTPS.
+- [ ] The repository is public over HTTPS, or SSH access was registered with
+      `make configure-argocd-repository ENV=dev SSH_KEY_FILE=...`.
+- [ ] For `staging` and `production`, `ingress.host` and
+      `ingress.certificateArn` are set and the DNS record points to the ALB.
 - [ ] `make apply-argocd-apps ENV=dev` applied the root Application.
 - [ ] `make verify ENV=dev` passes.
+- [ ] `/healthz` and `/readyz` return 200 through the ALB.

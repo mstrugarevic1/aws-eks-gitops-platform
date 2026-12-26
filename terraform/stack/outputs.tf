@@ -53,6 +53,11 @@ output "aws_region" {
   value       = var.aws_region
 }
 
+output "deployment_role_arn" {
+  description = "Role that created the EKS cluster and has access to its Kubernetes API. Consumed by make kubeconfig."
+  value       = var.deployment_role_arn
+}
+
 output "kubernetes_version" {
   description = "EKS control plane version actually running."
   value       = module.eks.kubernetes_version

@@ -1,6 +1,6 @@
 {
   "name": "staging",
-  "repoURL": "git@github.com:mstrugarevic1/aws-eks-gitops-platform.git",
+  "repoURL": "https://github.com/mstrugarevic1/aws-eks-gitops-platform.git",
   "targetRevision": "main",
   "destinationServer": "https://kubernetes.default.svc",
   "argocdNamespace": "argocd",

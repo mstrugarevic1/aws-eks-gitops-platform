@@ -25,7 +25,7 @@ spec:
     syncOptions:
       - "CreateNamespace=true"
   source:
-    repoURL: "git@github.com:mstrugarevic1/aws-eks-gitops-platform.git"
+    repoURL: "https://github.com/mstrugarevic1/aws-eks-gitops-platform.git"
     targetRevision: "production"
     path: "gitops/apps/example-app/chart"
     helm:

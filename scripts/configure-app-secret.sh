@@ -17,6 +17,8 @@ fi
 
 env="$1"
 tf_dir="terraform/stack"
+# make sets this; the default covers running the script directly.
+export TF_DATA_DIR="${TF_DATA_DIR:-.terraform/${env}}"
 tf_vars="terraform/environments/${env}.tfvars"
 
 if [ ! -d "$tf_dir" ]; then

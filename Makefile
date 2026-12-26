@@ -11,6 +11,10 @@ TF_VARS := ../environments/$(ENV).tfvars
 BACKEND_CONFIG := ../../bootstrap/backend-$(ENV).hcl
 GITOPS_ENV_DIR := gitops/environments/$(ENV)
 
+# All environments share terraform/stack, so each one keeps its own backend and
+# provider data. The path is relative to the Terraform root module.
+export TF_DATA_DIR := .terraform/$(ENV)
+
 .PHONY: prerequisites bootstrap init fmt fmt-check validate validate-offline plan apply destroy destroy-gitops clean check kubeconfig configure-app-secret configure-gitops-values set-image-tag build-app gitops-render gitops-validate deploy-argocd configure-argocd-repository apply-argocd-apps verify render-observability
 
 # Fails on the first missing tool instead of half way through a deploy.
@@ -93,12 +97,14 @@ check: fmt-check
 	done
 
 # Region comes from the Terraform output, not from AWS_REGION, so the kubeconfig
-# always matches the environment that was actually applied.
+# always matches the environment that was actually applied. Only the deployment
+# role has access to the Kubernetes API, so kubectl assumes it.
 kubeconfig:
 	@set -e; \
 	CLUSTER="$$(cd $(TF_DIR) && terraform output -raw eks_cluster_name)"; \
 	REGION="$$(cd $(TF_DIR) && terraform output -raw aws_region)"; \
-	aws eks update-kubeconfig --name "$$CLUSTER" --region "$$REGION"
+	ROLE_ARN="$$(cd $(TF_DIR) && terraform output -raw deployment_role_arn)"; \
+	aws eks update-kubeconfig --name "$$CLUSTER" --region "$$REGION" --role-arn "$$ROLE_ARN"
 
 configure-app-secret:
 	./scripts/configure-app-secret.sh $(ENV)
