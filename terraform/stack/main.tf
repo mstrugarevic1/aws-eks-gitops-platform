@@ -339,6 +339,13 @@ resource "aws_eks_addon" "ebs_csi" {
   cluster_name             = module.eks.cluster_name
   addon_name               = "aws-ebs-csi-driver"
   service_account_role_arn = aws_iam_role.ebs_csi.arn
+
+  # New EKS clusters have no default StorageClass, and the Loki and
+  # VictoriaMetrics PVCs do not set one.
+  configuration_values = jsonencode({ defaultStorageClass = { enabled = true } })
+
+  # The add-on needs nodes to run on, so wait for the node group.
+  depends_on = [module.eks]
 }
 
 module "observability" {

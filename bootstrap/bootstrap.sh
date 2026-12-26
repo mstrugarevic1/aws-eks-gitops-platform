@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Creates the remote Terraform backend for an environment: an S3 bucket for
-# state and a DynamoDB table for state locking. Run once per environment before
-# `terraform init`. Safe to re-run; existing resources are left in place.
+# state and its native lock file. Run once per environment before
+# `terraform init`. Safe to re-run; an existing bucket is kept and its settings
+# are applied again.
 set -euo pipefail
 
 if [ "$#" -ne 3 ]; then
@@ -17,7 +18,6 @@ region="$3"
 # The account ID keeps the bucket name globally unique.
 account_id="$(aws sts get-caller-identity --query Account --output text)"
 bucket="${project}-${env}-tfstate-${account_id}"
-lock_table="${project}-${env}-tf-locks"
 backend_file="$(dirname "$0")/backend-${env}.hcl"
 
 echo "Bootstrapping Terraform backend for ${project}/${env} in ${region}"
@@ -55,27 +55,24 @@ aws s3api put-public-access-block \
   --bucket "$bucket" \
   --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
 
-# DynamoDB table holds the state lock so two applies cannot run at once.
-if aws dynamodb describe-table --table-name "$lock_table" --region "$region" >/dev/null 2>&1; then
-  echo "DynamoDB lock table already exists: ${lock_table}"
-else
-  echo "Creating DynamoDB lock table: ${lock_table}"
-  aws dynamodb create-table \
-    --table-name "$lock_table" \
-    --region "$region" \
-    --attribute-definitions AttributeName=LockID,AttributeType=S \
-    --key-schema AttributeName=LockID,KeyType=HASH \
-    --billing-mode PAY_PER_REQUEST
-  aws dynamodb wait table-exists --table-name "$lock_table" --region "$region"
-fi
+echo "Denying requests without TLS"
+aws s3api put-bucket-policy \
+  --bucket "$bucket" \
+  --policy '{"Version":"2012-10-17","Statement":[{"Sid":"DenyInsecureTransport","Effect":"Deny","Principal":"*","Action":"s3:*","Resource":["arn:aws:s3:::'"$bucket"'","arn:aws:s3:::'"$bucket"'/*"],"Condition":{"Bool":{"aws:SecureTransport":"false"}}}]}'
+
+# Old state versions stay recoverable for 90 days.
+echo "Expiring noncurrent versions after 90 days"
+aws s3api put-bucket-lifecycle-configuration \
+  --bucket "$bucket" \
+  --lifecycle-configuration '{"Rules":[{"ID":"expire-noncurrent-versions","Status":"Enabled","Filter":{"Prefix":""},"NoncurrentVersionExpiration":{"NoncurrentDays":90}}]}'
 
 # Write the generated values into the backend config that `terraform init` reads.
 cat >"$backend_file" <<EOF
-bucket         = "${bucket}"
-key            = "${project}/${env}/terraform.tfstate"
-region         = "${region}"
-dynamodb_table = "${lock_table}"
-encrypt        = true
+bucket       = "${bucket}"
+key          = "${project}/${env}/terraform.tfstate"
+region       = "${region}"
+use_lockfile = true
+encrypt      = true
 EOF
 
 echo

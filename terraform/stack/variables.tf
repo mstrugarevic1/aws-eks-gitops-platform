@@ -176,7 +176,7 @@ variable "tags" {
 
 variable "kubernetes_version" {
   type        = string
-  description = "EKS Kubernetes control plane version. Keep the cluster-autoscaler image tag in gitops/base/components.json aligned with this."
+  description = "EKS Kubernetes control plane version. Keep the cluster-autoscaler chart version in gitops/base/components.json aligned with this."
 }
 
 variable "node_instance_types" {

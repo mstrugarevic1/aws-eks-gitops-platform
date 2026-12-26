@@ -13,7 +13,7 @@ resource "aws_cloudwatch_metric_alarm" "eks_failed_requests" {
   alarm_name          = "${var.name}-eks-failed-requests"
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 2
-  metric_name         = "cluster_failed_request_count"
+  metric_name         = "apiserver_request_total_5XX"
   namespace           = "AWS/EKS"
   period              = 60
   statistic           = "Sum"
@@ -72,8 +72,9 @@ resource "aws_cloudwatch_dashboard" "service" {
         properties = {
           region = data.aws_region.current.name
           metrics = [
-            ["AWS/EKS", "cluster_failed_request_count", "ClusterName", var.eks_cluster_name]
+            ["AWS/EKS", "apiserver_request_total_5XX", "ClusterName", var.eks_cluster_name]
           ]
+          stat  = "Sum"
           title = "EKS control plane"
         }
       },

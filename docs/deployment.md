@@ -217,8 +217,8 @@ client_vpn_connection_logging = {
 }
 ```
 
-Keep the Cluster Autoscaler image in `gitops/base/components.json` aligned with
-the Kubernetes minor version.
+Keep the Cluster Autoscaler chart version in `gitops/base/components.json`
+aligned with the Kubernetes minor version.
 
 ### Client VPN Certificates
 
@@ -262,8 +262,7 @@ make bootstrap ENV=dev AWS_REGION=us-east-1 PROJECT=my-platform
 
 This creates or reuses:
 
-- S3 bucket: Terraform state
-- DynamoDB table: Terraform state locking
+- S3 bucket: Terraform state and its lock file
 - `bootstrap/backend-dev.hcl`: ignored backend config read by `make init`
 
 If `make init ENV=dev` later cannot read `bootstrap/backend-dev.hcl`, rerun the

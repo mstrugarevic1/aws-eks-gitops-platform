@@ -40,7 +40,7 @@ data:
             "multi": false,
             "query": {
               "queryType": "dimensionValues",
-              "region": "us-east-1",
+              "region": "default",
               "namespace": "AWS/ApplicationELB",
               "metricName": "RequestCount",
               "dimensionKey": "LoadBalancer",
@@ -107,7 +107,7 @@ data:
                 "LoadBalancer": "$loadbalancer"
               },
               "statistic": "Sum",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -128,7 +128,7 @@ data:
                 "LoadBalancer": "$loadbalancer"
               },
               "statistic": "Sum",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -149,7 +149,7 @@ data:
                 "LoadBalancer": "$loadbalancer"
               },
               "statistic": "Sum",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -168,7 +168,7 @@ data:
               "metricName": "",
               "dimensions": {},
               "statistic": "Average",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 1,
@@ -216,7 +216,7 @@ data:
                 "LoadBalancer": "$loadbalancer"
               },
               "statistic": "Sum",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -237,7 +237,7 @@ data:
                 "LoadBalancer": "$loadbalancer"
               },
               "statistic": "Sum",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -283,7 +283,7 @@ data:
                 "LoadBalancer": "$loadbalancer"
               },
               "statistic": "Sum",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -342,7 +342,7 @@ data:
                 "LoadBalancer": "$loadbalancer"
               },
               "statistic": "p95",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -363,7 +363,7 @@ data:
                 "LoadBalancer": "$loadbalancer"
               },
               "statistic": "Maximum",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -425,7 +425,7 @@ data:
                 "LoadBalancer": "$loadbalancer"
               },
               "statistic": "Minimum",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -444,7 +444,7 @@ data:
               "metricName": "",
               "dimensions": {},
               "statistic": "Average",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 1,
@@ -465,7 +465,7 @@ data:
                 "LoadBalancer": "$loadbalancer"
               },
               "statistic": "Maximum",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -484,7 +484,7 @@ data:
               "metricName": "",
               "dimensions": {},
               "statistic": "Average",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 1,
@@ -532,7 +532,7 @@ data:
                 "LoadBalancer": "$loadbalancer"
               },
               "statistic": "Sum",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -553,7 +553,7 @@ data:
                 "LoadBalancer": "$loadbalancer"
               },
               "statistic": "Sum",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,

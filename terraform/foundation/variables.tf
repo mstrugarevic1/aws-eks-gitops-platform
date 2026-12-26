@@ -6,7 +6,7 @@ variable "aws_region" {
 variable "github_repo" {
   type        = string
   description = "GitHub repository allowed to assume the app CI role, as owner/name."
-  default     = "mstrugarevic1/eks-argocd-platform-boilerplate"
+  default     = "mstrugarevic1/aws-eks-gitops-platform"
 }
 
 variable "github_branch" {

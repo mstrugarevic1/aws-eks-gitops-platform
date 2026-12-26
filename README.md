@@ -23,7 +23,7 @@ resources, GitOps environment config, and rendered ArgoCD Applications.
 | Routing and NAT | Cluster Autoscaler |
 | EKS cluster and managed node groups | External Secrets Operator |
 | AWS Client VPN | metrics-server |
-| RDS PostgreSQL | Grafana, VictoriaMetrics, Loki, and Promtail |
+| RDS PostgreSQL | Grafana, VictoriaMetrics, Loki, and Grafana Alloy |
 | ECR | sample application |
 | Secrets Manager entries | |
 | IAM and IRSA roles | |
@@ -91,6 +91,8 @@ needed:
   and image repository values before applying an environment.
 - Create the `production` Git branch or change the production GitOps
   `targetRevision` to an immutable release tag or commit SHA before applying it.
+- `staging` and `production` serve HTTP until `ingress.certificateArn` is set in
+  `gitops/apps/example-app/chart/values-<env>.yaml`.
 - Validate the full flow in real AWS accounts for `dev`, `staging`, and
   `production`.
 

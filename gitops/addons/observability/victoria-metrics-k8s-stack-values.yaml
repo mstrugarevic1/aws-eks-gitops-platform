@@ -6,7 +6,6 @@ grafana:
   plugins:
     - victoriametrics-metrics-datasource
   # Fixed name so the IRSA role trust can target this ServiceAccount.
-  # deploy-observability sets the eks.amazonaws.com/role-arn annotation.
   serviceAccount:
     create: true
     name: grafana-cloudwatch
@@ -42,7 +41,7 @@ defaultRules:
 
 # vmalert evaluates the rules: it computes recording-rule series and writes them
 # back into vmsingle, and fires alerts to Alertmanager. selectAllByDefault picks
-# up every VMRule in the namespace, including the app rules in vmrule-example-app.yaml.
+# up every VMRule in the namespace.
 vmalert:
   enabled: true
   spec:

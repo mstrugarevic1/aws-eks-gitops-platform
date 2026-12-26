@@ -4,41 +4,57 @@ quiet: true
 compact: true
 
 skip-check:
-  # ALB and Kubernetes security groups need IPv4 ingress for public workloads.
+  # Every security group and rule has a description: the inline RDS ingress and
+  # Client VPN egress rules have none.
   - CKV_AWS_23
-  # SNS encryption is skipped for disposable alarm email topics.
+  # SNS topic data is encrypted: the alerts topic has no KMS key; it carries only
+  # CloudWatch alarm notifications.
   - CKV_AWS_26
-  # RDS encryption defaults are intentionally environment-specific here.
+  # EKS control plane logging is enabled for all log types: only api, audit and
+  # authenticator are enabled, not controllerManager and scheduler.
   - CKV_AWS_37
-  # RDS public access is controlled by module configuration and subnet placement.
+  # EKS public endpoint is not accessible to 0.0.0.0/0: the CIDRs come from a
+  # variable; the EKS module rejects 0.0.0.0/0 and the endpoint is private by
+  # default.
   - CKV_AWS_38
-  # EKS secrets encryption is skipped to keep the learning stack smaller.
+  # EKS secrets encryption is enabled: the cluster has no encryption_config with
+  # a customer-managed KMS key.
   - CKV_AWS_58
-  # EKS API logging is intentionally not forced for every environment.
+  # RDS enhanced monitoring is enabled: not configured; the alarms and dashboard
+  # use standard CloudWatch metrics.
   - CKV_AWS_118
-  # ECR KMS encryption is skipped for the sample application repository.
+  # RDS logs are enabled: PostgreSQL logs are not exported to CloudWatch.
   - CKV_AWS_129
-  # ECR image scanning is managed by the repository settings, not CI.
+  # ECR repositories are encrypted with KMS: the repository uses the default
+  # AES256 encryption.
   - CKV_AWS_136
-  # RDS KMS key selection is left to each environment.
+  # Secrets Manager secret uses a KMS CMK: the application secret uses the
+  # AWS-managed key.
   - CKV_AWS_149
-  # RDS deletion protection is disabled in disposable dev examples.
+  # RDS IAM authentication is enabled: the application logs in with a password
+  # from Secrets Manager.
   - CKV_AWS_161
-  # ALB access logging is not required for the sample ingress path.
+  # RDS gets minor upgrades automatically: auto_minor_version_upgrade is not set
+  # in the code; the provider default is true.
   - CKV_AWS_226
-  # RDS performance insights is optional for this learning stack.
+  # RDS Performance Insights is enabled: not enabled in the RDS module.
   - CKV_AWS_353
-  # RDS IAM authentication is not used by the sample application.
+  # RDS Performance Insights is encrypted with a KMS CMK: Performance Insights is
+  # not enabled, so there is no data to encrypt.
   - CKV_AWS_354
-  # EKS control plane logging is not enabled by default to avoid extra cost.
+  # IAM policies do not allow "*" as resource for restrictable actions: the
+  # Cluster Autoscaler write actions use "*", limited by a cluster tag condition.
   - CKV_AWS_356
-  # VPC flow logs are not enabled by default to avoid extra cost.
+  # VPC flow logging is enabled: the network module does not create flow logs.
   - CKV2_AWS_11
-  # Default security group handling is delegated to the network module.
+  # The default security group restricts all traffic: the network module does not
+  # manage the VPC default security group.
   - CKV2_AWS_12
-  # WAF is intentionally omitted from the sample ingress path.
+  # RDS Postgres query logging is enabled: the instance uses the default parameter
+  # group, which does not enable query logging.
   - CKV2_AWS_30
-  # Secrets Manager rotation is not configured for the sample application.
+  # Secrets Manager automatic rotation is enabled: the application secret is
+  # filled by scripts/configure-app-secret.sh and has no rotation.
   - CKV2_AWS_57
-  # ECR lifecycle policy is unnecessary for the small sample app repository.
+  # RDS copies tags to snapshots: copy_tags_to_snapshot is not set.
   - CKV2_AWS_60

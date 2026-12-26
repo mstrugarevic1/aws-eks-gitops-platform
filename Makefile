@@ -176,8 +176,8 @@ render-observability:
 		--namespace observability \
 		--values gitops/addons/observability/loki-values.yaml \
 		>/tmp/loki-rendered.yaml
-	helm template promtail grafana/promtail \
+	helm template alloy grafana/alloy \
 		--namespace observability \
-		--values gitops/addons/observability/promtail-values.yaml \
-		>/tmp/promtail-rendered.yaml
-	@echo "Rendered observability manifests to /tmp/vm-stack-rendered.yaml, /tmp/loki-rendered.yaml, /tmp/promtail-rendered.yaml"
+		--values gitops/addons/observability/alloy-values.yaml \
+		>/tmp/alloy-rendered.yaml
+	@echo "Rendered observability manifests to /tmp/vm-stack-rendered.yaml, /tmp/loki-rendered.yaml, /tmp/alloy-rendered.yaml"

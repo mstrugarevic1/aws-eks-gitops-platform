@@ -20,7 +20,7 @@
       "source": {
         "chart": "aws-load-balancer-controller",
         "repoURL": "https://aws.github.io/eks-charts",
-        "targetRevision": "1.9.2"
+        "targetRevision": "3.4.2"
       }
     },
     {
@@ -86,16 +86,16 @@
       }
     },
     {
-      "name": "observability-promtail",
+      "name": "observability-alloy",
       "enabledKey": "addons.observability",
       "wave": 10,
       "namespaceKey": "observability",
       "createNamespace": true,
-      "valueFiles": ["gitops/addons/observability/promtail-values.yaml"],
+      "valueFiles": ["gitops/addons/observability/alloy-values.yaml"],
       "source": {
-        "chart": "promtail",
+        "chart": "alloy",
         "repoURL": "https://grafana.github.io/helm-charts",
-        "targetRevision": "6.17.1"
+        "targetRevision": "1.17.0"
       }
     },
     {

@@ -1,6 +1,7 @@
 # RDS PostgreSQL dashboard (CloudWatch). Avg+Max on latency/IOPS, storage and
-# memory thresholds, and burst-credit balances (t4g.micro + gp2). Loaded by the
-# Grafana sidecar via the grafana_dashboard label.
+# memory thresholds, and burst-credit balances (t4g.micro + gp2). The DB instance
+# is discovered via a template variable. Loaded by the Grafana sidecar via the
+# grafana_dashboard label.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -26,7 +27,28 @@ data:
         "to": "now"
       },
       "templating": {
-        "list": []
+        "list": [
+          {
+            "name": "dbinstance",
+            "label": "DB instance",
+            "type": "query",
+            "datasource": {
+              "type": "cloudwatch",
+              "uid": "cloudwatch"
+            },
+            "refresh": 2,
+            "includeAll": false,
+            "multi": false,
+            "query": {
+              "queryType": "dimensionValues",
+              "region": "default",
+              "namespace": "AWS/RDS",
+              "metricName": "CPUUtilization",
+              "dimensionKey": "DBInstanceIdentifier",
+              "dimensionFilters": {}
+            }
+          }
+        ]
       },
       "panels": [
         {
@@ -59,10 +81,10 @@ data:
               "namespace": "AWS/RDS",
               "metricName": "CPUUtilization",
               "dimensions": {
-                "DBInstanceIdentifier": "my-platform-dev"
+                "DBInstanceIdentifier": "$dbinstance"
               },
               "statistic": "Average",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -104,10 +126,10 @@ data:
               "namespace": "AWS/RDS",
               "metricName": "DatabaseConnections",
               "dimensions": {
-                "DBInstanceIdentifier": "my-platform-dev"
+                "DBInstanceIdentifier": "$dbinstance"
               },
               "statistic": "Maximum",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -166,10 +188,10 @@ data:
               "namespace": "AWS/RDS",
               "metricName": "FreeableMemory",
               "dimensions": {
-                "DBInstanceIdentifier": "my-platform-dev"
+                "DBInstanceIdentifier": "$dbinstance"
               },
               "statistic": "Average",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -187,10 +209,10 @@ data:
               "namespace": "AWS/RDS",
               "metricName": "SwapUsage",
               "dimensions": {
-                "DBInstanceIdentifier": "my-platform-dev"
+                "DBInstanceIdentifier": "$dbinstance"
               },
               "statistic": "Average",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -249,10 +271,10 @@ data:
               "namespace": "AWS/RDS",
               "metricName": "FreeStorageSpace",
               "dimensions": {
-                "DBInstanceIdentifier": "my-platform-dev"
+                "DBInstanceIdentifier": "$dbinstance"
               },
               "statistic": "Average",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -293,10 +315,10 @@ data:
               "namespace": "AWS/RDS",
               "metricName": "ReadIOPS",
               "dimensions": {
-                "DBInstanceIdentifier": "my-platform-dev"
+                "DBInstanceIdentifier": "$dbinstance"
               },
               "statistic": "Average",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -314,10 +336,10 @@ data:
               "namespace": "AWS/RDS",
               "metricName": "ReadIOPS",
               "dimensions": {
-                "DBInstanceIdentifier": "my-platform-dev"
+                "DBInstanceIdentifier": "$dbinstance"
               },
               "statistic": "Maximum",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -335,10 +357,10 @@ data:
               "namespace": "AWS/RDS",
               "metricName": "WriteIOPS",
               "dimensions": {
-                "DBInstanceIdentifier": "my-platform-dev"
+                "DBInstanceIdentifier": "$dbinstance"
               },
               "statistic": "Average",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -356,10 +378,10 @@ data:
               "namespace": "AWS/RDS",
               "metricName": "WriteIOPS",
               "dimensions": {
-                "DBInstanceIdentifier": "my-platform-dev"
+                "DBInstanceIdentifier": "$dbinstance"
               },
               "statistic": "Maximum",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -400,10 +422,10 @@ data:
               "namespace": "AWS/RDS",
               "metricName": "ReadLatency",
               "dimensions": {
-                "DBInstanceIdentifier": "my-platform-dev"
+                "DBInstanceIdentifier": "$dbinstance"
               },
               "statistic": "Average",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -421,10 +443,10 @@ data:
               "namespace": "AWS/RDS",
               "metricName": "ReadLatency",
               "dimensions": {
-                "DBInstanceIdentifier": "my-platform-dev"
+                "DBInstanceIdentifier": "$dbinstance"
               },
               "statistic": "Maximum",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -442,10 +464,10 @@ data:
               "namespace": "AWS/RDS",
               "metricName": "WriteLatency",
               "dimensions": {
-                "DBInstanceIdentifier": "my-platform-dev"
+                "DBInstanceIdentifier": "$dbinstance"
               },
               "statistic": "Average",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -463,10 +485,10 @@ data:
               "namespace": "AWS/RDS",
               "metricName": "WriteLatency",
               "dimensions": {
-                "DBInstanceIdentifier": "my-platform-dev"
+                "DBInstanceIdentifier": "$dbinstance"
               },
               "statistic": "Maximum",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -546,10 +568,10 @@ data:
               "namespace": "AWS/RDS",
               "metricName": "BurstBalance",
               "dimensions": {
-                "DBInstanceIdentifier": "my-platform-dev"
+                "DBInstanceIdentifier": "$dbinstance"
               },
               "statistic": "Average",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -567,10 +589,10 @@ data:
               "namespace": "AWS/RDS",
               "metricName": "CPUCreditBalance",
               "dimensions": {
-                "DBInstanceIdentifier": "my-platform-dev"
+                "DBInstanceIdentifier": "$dbinstance"
               },
               "statistic": "Average",
-              "region": "us-east-1",
+              "region": "default",
               "period": "60",
               "metricQueryType": 0,
               "metricEditorMode": 0,
