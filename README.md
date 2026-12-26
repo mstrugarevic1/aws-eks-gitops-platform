@@ -17,17 +17,26 @@ validate the platform end to end.
 Each environment has its own Terraform variables, Terraform backend, AWS
 resources, GitOps environment config, and rendered ArgoCD Applications.
 
-| Terraform | ArgoCD |
-| --- | --- |
-| VPC, public, private, and database subnets | AWS Load Balancer Controller |
-| Routing and NAT | Cluster Autoscaler |
-| EKS cluster and managed node groups | External Secrets Operator |
-| AWS Client VPN | metrics-server |
-| RDS PostgreSQL | Grafana, VictoriaMetrics, Loki, and Grafana Alloy |
-| ECR | sample application |
-| Secrets Manager entries | |
-| IAM and IRSA roles | |
-| CloudWatch resources | |
+### Terraform
+
+- VPC, public, private, and database subnets
+- Routing and NAT
+- EKS cluster and managed node groups
+- AWS Client VPN
+- RDS PostgreSQL
+- ECR
+- Secrets Manager entries
+- IAM and IRSA roles
+- CloudWatch resources
+
+### ArgoCD
+
+- AWS Load Balancer Controller
+- Cluster Autoscaler
+- External Secrets Operator
+- metrics-server
+- Grafana, VictoriaMetrics, Loki, and Grafana Alloy
+- sample application
 
 ## Architecture
 
