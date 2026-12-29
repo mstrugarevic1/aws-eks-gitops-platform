@@ -1,5 +1,5 @@
 output "ecr_push_role_arn" {
-  description = "Set this as the AWS_ECR_PUSH_ROLE_ARN GitHub repository variable."
+  description = "Set this as the AWS_ECR_PUSH_ROLE_ARN variable of the GitHub Environment."
   value       = aws_iam_role.ecr_push.arn
 }
 

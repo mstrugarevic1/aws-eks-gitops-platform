@@ -1,7 +1,7 @@
 serviceAccount:
   name: "karpenter"
   annotations:
-    eks.amazonaws.com/role-arn: "arn:aws:iam::028417007576:role/my-platform-dev-karpenter"
+    eks.amazonaws.com/role-arn: "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-dev-karpenter"
 settings:
   clusterName: "my-platform-dev"
   interruptionQueue: "my-platform-dev"

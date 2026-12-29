@@ -18,7 +18,7 @@ tf_dir="terraform/stack"
 export TF_DATA_DIR="${TF_DATA_DIR:-.terraform/${env}}"
 env_json="gitops/environments/${env}/environment.json"
 
-for tool in aws kubectl jq python3; do
+for tool in aws kubectl jq; do
   command -v "$tool" >/dev/null || {
     echo "${tool} is required" >&2
     exit 1
@@ -38,13 +38,7 @@ fail() {
   failures=$((failures + 1))
 }
 
-json_get() { python3 -c '
-import json, sys
-value = json.load(open(sys.argv[1]))
-for key in sys.argv[2].split("."):
-    value = value[key]
-print(value)
-' "$env_json" "$1"; }
+json_get() { jq -er --arg path "$1" 'getpath($path / ".")' "$env_json"; }
 
 argocd_ns="$(json_get argocdNamespace)"
 app_ns="$(json_get namespaces.app)"

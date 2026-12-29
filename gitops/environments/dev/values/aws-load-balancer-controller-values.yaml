@@ -1,9 +1,9 @@
 fullnameOverride: "aws-load-balancer-controller"
 clusterName: "my-platform-dev"
 region: "us-east-1"
-vpcId: "vpc-0b77f0709d9d4ed95"
+vpcId: "VPC_ID"
 serviceAccount:
   create: true
   name: "aws-load-balancer-controller"
   annotations:
-    eks.amazonaws.com/role-arn: "arn:aws:iam::028417007576:role/my-platform-dev-alb-controller"
+    eks.amazonaws.com/role-arn: "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-dev-alb-controller"

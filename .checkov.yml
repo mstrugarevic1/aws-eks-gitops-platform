@@ -8,7 +8,7 @@ skip-check:
   # Client VPN egress rules have none.
   - CKV_AWS_23
   # SNS topic data is encrypted: the alerts topic has no KMS key; it carries only
-  # CloudWatch alarm notifications.
+  # CloudWatch alarm and Alertmanager notifications.
   - CKV_AWS_26
   # EKS control plane logging is enabled for all log types: only api, audit and
   # authenticator are enabled, not controllerManager and scheduler.
