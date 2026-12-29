@@ -244,3 +244,13 @@ variable "eks_addon_versions" {
     coredns    = "v1.14.7-eksbuild.35"
   }
 }
+
+variable "hosted_zone_name" {
+  type        = string
+  description = "Existing public Route 53 zone in the target account, for example example.com. Terraform never creates or deletes it."
+}
+
+variable "app_domain_name" {
+  type        = string
+  description = "Domain name of the application inside hosted_zone_name, for example app.dev.example.com."
+}

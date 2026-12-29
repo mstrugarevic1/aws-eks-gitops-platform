@@ -1,9 +1,5 @@
-# Production values. image.repository/image.tag come from
-# gitops/environments/production/environment.json (exampleApp.image).
-
-ingress:
-  certificateArn: ""
-  host: "example-app.example.com"
+# Production values. The image, the host and the certificate come from
+# gitops/environments/production/environment.json (exampleApp).
 
 config:
   appEnv: "production"

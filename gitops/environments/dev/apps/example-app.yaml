@@ -39,6 +39,12 @@ spec:
           name: "image.tag"
           value: "0.1.0"
         -
+          name: "ingress.host"
+          value: "app.dev.this-is-where-you-should.click"
+        -
+          name: "ingress.certificateArn"
+          value: "arn:aws:acm:us-east-1:AWS_ACCOUNT_ID:certificate/CERTIFICATE_ID"
+        -
           name: "metrics.enabled"
           value: "true"
         -

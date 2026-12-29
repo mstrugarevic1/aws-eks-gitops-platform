@@ -1,9 +1,5 @@
-# Staging values. image.repository/image.tag come from
-# gitops/environments/staging/environment.json (exampleApp.image).
-
-ingress:
-  certificateArn: ""
-  host: "example-app.staging.example.com"
+# Staging values. The image, the host and the certificate come from
+# gitops/environments/staging/environment.json (exampleApp).
 
 config:
   appEnv: "staging"

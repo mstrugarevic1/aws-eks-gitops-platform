@@ -34,6 +34,7 @@ resources, GitOps environment config, and rendered ArgoCD Applications.
 - AWS Load Balancer Controller
 - Karpenter
 - External Secrets Operator
+- external-dns
 - metrics-server
 - Reloader
 - Grafana, VictoriaMetrics, Loki, and Grafana Alloy
@@ -101,8 +102,8 @@ needed:
   and image repository values before applying an environment.
 - Create the `production` Git branch or change the production GitOps
   `targetRevision` to an immutable release tag or commit SHA before applying it.
-- `staging` and `production` serve HTTP until `ingress.certificateArn` is set in
-  `gitops/apps/example-app/chart/values-<env>.yaml`.
+- Set `hosted_zone_name` and `app_domain_name` to a domain you own. The Route 53
+  zone must already exist in the target account.
 - Validate the full flow in real AWS accounts for `dev`, `staging`, and
   `production`.
 
