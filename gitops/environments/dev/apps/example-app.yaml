@@ -34,7 +34,7 @@ spec:
       parameters:
         -
           name: "image.repository"
-          value: "ECR_REPOSITORY_URL"
+          value: "028417007576.dkr.ecr.us-east-1.amazonaws.com/my-platform-dev/example-app"
         -
           name: "image.tag"
           value: "sha-8f856ba91110"
@@ -43,7 +43,7 @@ spec:
           value: "app.dev.this-is-where-you-should.click"
         -
           name: "ingress.certificateArn"
-          value: "arn:aws:acm:us-east-1:AWS_ACCOUNT_ID:certificate/CERTIFICATE_ID"
+          value: "arn:aws:acm:us-east-1:028417007576:certificate/0e3016c2-3dd0-4c2e-b2c9-2332e1b8225a"
         -
           name: "metrics.enabled"
           value: "true"
