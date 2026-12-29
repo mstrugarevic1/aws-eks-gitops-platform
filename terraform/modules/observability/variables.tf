@@ -16,5 +16,6 @@ variable "rds_identifier" {
 variable "alarm_email" {
   type        = string
   description = "Email address to notify on CloudWatch alarms. Leave empty to skip the email subscription."
+  sensitive   = true
   default     = ""
 }

@@ -42,7 +42,7 @@ module "eks" {
 
 check "eks_public_access_cidrs" {
   assert {
-    condition     = !var.eks_endpoint_public_access || length(var.eks_public_access_cidrs) > 0
+    condition     = !var.eks_endpoint_public_access || length(nonsensitive(var.eks_public_access_cidrs)) > 0
     error_message = "eks_public_access_cidrs must contain at least one CIDR when eks_endpoint_public_access is true."
   }
 }

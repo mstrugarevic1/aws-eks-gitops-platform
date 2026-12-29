@@ -1,0 +1,119 @@
+name: Terraform environment
+
+# Plan and apply for one environment. Called by terraform.yml.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      plan_role_arn:
+        required: false
+        type: string
+      deploy_role_arn:
+        required: false
+        type: string
+    secrets:
+      tfvars:
+        description: "Content of terraform/environments/<env>.tfvars"
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  # The job already runs as the plan or deployment role.
+  TF_VAR_assume_deployment_role: "false"
+
+jobs:
+  plan:
+    # Pull requests from forks and Dependabot get no secrets.
+    if: >-
+      inputs.plan_role_arn != '' &&
+      github.actor != 'dependabot[bot]' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+      digest: ${{ steps.plan.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.15.8"
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ inputs.plan_role_arn }}
+          aws-region: us-east-1
+
+      - name: Plan
+        id: plan
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          TFVARS: ${{ secrets.tfvars }}
+        run: ./scripts/ci-terraform-plan.sh "$ENVIRONMENT" -lock=false
+
+      # A GitHub Environment that does not exist yet is created without
+      # protection, so apply would not wait for anybody.
+      - name: Apply requires a reviewer
+        if: github.ref == 'refs/heads/main' && inputs.deploy_role_arn != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/$ENVIRONMENT-apply" \
+            --jq '.protection_rules[].type' | grep -qx required_reviewers || {
+            echo "::error::GitHub Environment $ENVIRONMENT-apply must exist and have a required reviewer."
+            exit 1
+          }
+
+  apply:
+    needs: plan
+    if: github.ref == 'refs/heads/main' && inputs.deploy_role_arn != '' && needs.plan.outputs.changes == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}-apply
+    concurrency:
+      group: terraform-apply-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.15.8"
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ inputs.deploy_role_arn }}
+          aws-region: us-east-1
+
+      # The plan file can contain sensitive values, so it is not passed between
+      # jobs. Plan again and stop if the result is not what was approved.
+      - name: Plan again
+        id: plan
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          TFVARS: ${{ secrets.tfvars }}
+        run: ./scripts/ci-terraform-plan.sh "$ENVIRONMENT"
+
+      - name: Compare with the approved plan
+        env:
+          APPROVED: ${{ needs.plan.outputs.digest }}
+          CURRENT: ${{ steps.plan.outputs.digest }}
+        run: |
+          [ "$APPROVED" = "$CURRENT" ] || {
+            echo "::error::The plan changed after the approval. Run the workflow again and review the new plan."
+            exit 1
+          }
+
+      - name: Apply
+        run: terraform -chdir=terraform/stack apply tfplan

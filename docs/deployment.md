@@ -44,7 +44,8 @@ Required before continuing:
 - A fork of this repository. ArgoCD reads from the remote repository, so set
   `repoURL` in `gitops/environments/<env>/environment.json` to your fork before
   [step 11](#11-configure-gitops-values).
-- A target AWS account where the deployment role already exists.
+- A target AWS account, and admin credentials for it to create the deployment role
+  in [step 2](#2-credentials-and-permissions).
 - ACM certificate ARNs if AWS Client VPN is enabled.
 
 Optional:
@@ -79,6 +80,24 @@ deployment_role_arn = (
 ```
 
 The stack checks that the assumed identity resolves to `aws_account_id`.
+
+`terraform/foundation` creates the deployment role, a read-only plan role, the
+ECR role, and the GitHub OIDC provider. Apply it once per AWS account with admin
+credentials for that account:
+
+```bash
+terraform -chdir=terraform/foundation init
+terraform -chdir=terraform/foundation apply -state=dev.tfstate \
+  -var github_repo=<owner>/aws-eks-gitops-platform \
+  -var github_environment=dev \
+  -var stack_name=my-platform-dev \
+  -var ecr_repository_name=my-platform-dev/example-app \
+  -var aws_region=us-east-1
+```
+
+Use the `terraform_deploy_role_arn` output as `deployment_role_arn`. Foundation
+has no remote backend, so its state is local. Use a separate state file for each
+account and keep it.
 
 If `make plan` reports an unexpected AWS account, check the active identity:
 
@@ -296,6 +315,28 @@ IRSA roles, Secrets Manager entries, and CloudWatch resources.
 If Terraform fails because the backend is missing, return to
 [Bootstrap Terraform State](#5-bootstrap-terraform-state).
 
+### Terraform In GitHub Actions
+
+`.github/workflows/terraform.yml` plans on every pull request that changes the
+stack. The plan is in the job summary of the check. After a merge, apply waits for
+approval and stops if the plan changed in the meantime. An environment without
+`TF_PLAN_ROLE_ARN_<ENV>` is skipped.
+
+Set it up once per environment, after [step 5](#5-bootstrap-terraform-state):
+
+1. In the repository settings, create the GitHub Environment `dev-apply` with
+   yourself as required reviewer.
+2. Set the variables and the secret, with the role ARNs from foundation:
+
+   ```bash
+   gh variable set TF_PLAN_ROLE_ARN_DEV --body <terraform_plan_role_arn>
+   gh variable set TF_DEPLOY_ROLE_ARN_DEV --body <terraform_deploy_role_arn>
+   gh secret set TFVARS_DEV < terraform/environments/dev.tfvars
+   ```
+
+Set the secret again whenever `dev.tfvars` changes. Plans of a public repository
+are public. `alarm_email` and `eks_public_access_cidrs` are hidden in them.
+
 ## 7. Configure kubectl
 
 If the EKS endpoint is private, export and import the Client VPN profile after
@@ -390,27 +431,8 @@ After this first image, GitHub Actions does the rest:
 An image with a fixable HIGH or CRITICAL vulnerability is not pushed, by the
 workflow or by `make build-app`.
 
-Until the AWS role below exists, both workflows skip the AWS steps. Apply
-`terraform/foundation` once per AWS account, with credentials for that account.
-It creates the GitHub OIDC provider and the ECR role. Set these variables for
-the target environment:
-
-- `github_repo`: your repository as `owner/name`
-- `github_environment`: the GitHub Environment name, for example `dev`
-- `ecr_repository_name`: `<project>-<environment>/example-app`
-- `aws_region`: the same Region as in the environment tfvars file
-
-Foundation has no remote backend, so its state is local. Use a separate state
-file for each account and keep it:
-
-```bash
-terraform -chdir=terraform/foundation init
-terraform -chdir=terraform/foundation apply -state=dev.tfstate \
-  -var github_repo=<owner>/aws-eks-gitops-platform \
-  -var github_environment=dev \
-  -var ecr_repository_name=my-platform-dev/example-app \
-  -var aws_region=us-east-1
-```
+Until these variables are set, both workflows skip the AWS steps. The ECR role
+comes from [step 2](#2-credentials-and-permissions).
 
 Create a GitHub Environment with the same name as `ENV` and set these variables
 in it:
