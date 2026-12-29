@@ -53,3 +53,17 @@ Problems found during the first deployment to `dev`, with the cause and the fix.
 - Problem: `make verify` reported External Secrets as missing while it was running. The
   chart names the Deployment `<env>-external-secrets`.
 - Fix: the script uses that name.
+
+## The Application Stops During A Password Rotation
+
+- Problem: after a manual RDS password rotation, `/readyz` returned 503 for about two
+  minutes. The old password stops working at once, and the new one reached the pods
+  only after External Secrets and Reloader had run.
+- Status: accepted for this project. The application recovers without manual steps. To
+  avoid the gap, it would have to read the password from Secrets Manager itself.
+
+## A Log Group Stayed After Destroy
+
+- Problem: EKS creates `/aws/eks/<cluster>/cluster` itself. Terraform did not know about
+  it, so it stayed after destroy, and its logs never expire.
+- Fix: Terraform creates the log group, with 30 days of retention.

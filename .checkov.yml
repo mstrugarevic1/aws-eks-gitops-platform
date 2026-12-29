@@ -31,12 +31,18 @@ skip-check:
   # Secrets Manager secret uses a KMS CMK: the application secret uses the
   # AWS-managed key.
   - CKV_AWS_149
+  # CloudWatch log groups are encrypted with KMS: the EKS log group uses the
+  # default CloudWatch encryption.
+  - CKV_AWS_158
   # RDS IAM authentication is enabled: the application logs in with a password
   # from Secrets Manager.
   - CKV_AWS_161
   # RDS gets minor upgrades automatically: auto_minor_version_upgrade is not set
   # in the code; the provider default is true.
   - CKV_AWS_226
+  # CloudWatch log groups keep logs for a year: the EKS log group keeps them for
+  # 30 days to limit cost.
+  - CKV_AWS_338
   # RDS Performance Insights is enabled: not enabled in the RDS module.
   - CKV_AWS_353
   # RDS Performance Insights is encrypted with a KMS CMK: Performance Insights is

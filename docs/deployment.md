@@ -69,6 +69,8 @@ Terraform uses two identities:
 - Terraform then assumes `deployment_role_arn` from the environment tfvars file
   before creating the stack.
 
+Do not use the root user: AWS does not allow it to assume roles.
+
 Required values:
 
 ```hcl
@@ -271,8 +273,9 @@ Karpenter replica per node, so keep at least two nodes. Karpenter adds nodes for
 everything else, up to 32 vCPU in total. The limit and the pinned AMI version are
 in `karpenter_manifests` in `scripts/gitops.py`.
 
-Before a Kubernetes upgrade, check that the Karpenter version supports it, and update `eks_addon_versions` in
-`terraform/stack/variables.tf` together with `kubernetes_version`.
+Before a Kubernetes upgrade, check that the Karpenter version supports it, and
+update `eks_addon_versions` in `terraform/stack/variables.tf` together with
+`kubernetes_version`.
 
 ### Client VPN Certificates
 
@@ -441,7 +444,9 @@ values.
 
 The database password is not copied. External Secrets reads it from the
 RDS-managed secret every minute and builds `DATABASE_URL`. When RDS rotates the
-password, Reloader restarts the application pods.
+password, Reloader restarts the application pods. The application was unavailable for
+about two minutes when this was tested. RDS rotates the password every seven days by
+default.
 
 ## 9. Build And Point The Example App Image
 
@@ -737,6 +742,16 @@ aws ec2 describe-instances \
 aws ec2 describe-volumes \
   --filters Name=tag:ebs.csi.aws.com/cluster,Values=true \
   --query 'Volumes[].[VolumeId,State,Size]'
+```
+
+The GitHub workflows still use the environment. Turn them off, or the next merge
+plans the whole stack again and the image push fails:
+
+```bash
+gh variable delete TF_PLAN_ROLE_ARN_DEV
+gh variable delete TF_DEPLOY_ROLE_ARN_DEV
+gh secret delete TFVARS_DEV
+gh variable delete AWS_ECR_PUSH_ROLE_ARN --env dev
 ```
 
 Destroy the Terraform backend only after the environment state is no longer
