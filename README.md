@@ -26,8 +26,10 @@ resources, GitOps environment config, and rendered ArgoCD Applications.
 - RDS PostgreSQL
 - ECR
 - Secrets Manager entries
+- ACM certificate and its Route 53 validation record
 - IAM and IRSA roles
-- CloudWatch resources
+- CloudWatch alarms and dashboard
+- SNS topic for alerts
 
 ### ArgoCD
 
@@ -72,8 +74,9 @@ make check
 make validate-offline
 ```
 
-The CI workflow also runs TFLint, Checkov, Ruff, ShellCheck, Helm lint,
-kubeconform, actionlint, markdownlint, and Gitleaks.
+CI also renders all Helm charts and checks them with kubeconform, scans the
+application image with Trivy, and runs TFLint, Checkov, Ruff, ShellCheck, Helm lint,
+actionlint, markdownlint, and Gitleaks.
 
 ## Documentation
 
@@ -99,15 +102,17 @@ needed:
 
 ## Before Deployment
 
-- Replace placeholder AWS account IDs, certificate ARNs, VPC IDs, role ARNs,
-  and image repository values before applying an environment.
+- Set your values in `terraform/environments/<env>.tfvars`. After the apply,
+  `make configure-gitops-values` writes the ARNs, IDs and image repository into
+  `environment.json`.
+- In a fork, set `repoURL` in `environment.json`.
 - Create the `production` Git branch or change the production GitOps
   `targetRevision` to an immutable release tag or commit SHA before applying it.
 - Set `hosted_zone_name` and `app_domain_name` to a domain you own. The Route 53
   zone must already exist in the target account.
-- Only `dev` was deployed to a real AWS account, with a public EKS endpoint limited
-  to one IP address. Client VPN, `staging`, `production`, image promotion and alert
-  emails were not tested.
+- Only `dev` was deployed to AWS, with Claude Code and a public EKS endpoint limited to
+  one IP address. Client VPN, `staging`, `production`, image promotion and alert emails
+  were not tested.
 
 ## Disclaimer
 

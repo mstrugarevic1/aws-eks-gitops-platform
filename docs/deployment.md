@@ -20,10 +20,8 @@ creating the matching `terraform/environments/<env>.tfvars` file.
 12. [Give ArgoCD Repository Access](#12-give-argocd-repository-access)
 13. [DNS And HTTPS](#13-dns-and-https)
 14. [Apply The Root Application](#14-apply-the-root-application)
-15. [Expected Deployment Flow](#15-expected-deployment-flow)
-16. [Verify The Deployment](#16-verify-the-deployment)
-17. [Destroy](#17-destroy)
-18. [Deployment Verification Checklist](#18-deployment-verification-checklist)
+15. [Verify The Deployment](#15-verify-the-deployment)
+16. [Destroy](#16-destroy)
 
 ## 1. Prerequisites
 
@@ -182,67 +180,17 @@ Create the ignored tfvars file for the environment:
 cp terraform/environments/dev.tfvars.example terraform/environments/dev.tfvars
 ```
 
-Edit `terraform/environments/dev.tfvars`. This is the authoritative example for
-the required environment values:
+[`dev.tfvars.example`](../terraform/environments/dev.tfvars.example) has every value.
+Change these:
 
-```hcl
-project     = "my-platform"
-environment = "dev"
+- `aws_account_id` and `deployment_role_arn`: your account and the role from
+  [step 2](#2-credentials-and-permissions).
+- `hosted_zone_name` and `app_domain_name`: your domain, see
+  [step 13](#13-dns-and-https).
+- Access to the EKS API: the two certificate ARNs in `client_vpn`, or public access as
+  described in [step 3](#3-networking-requirements) with `client_vpn.enabled = false`.
 
-aws_region = "us-east-1"
-azs        = ["us-east-1a", "us-east-1b"]
-
-aws_account_id = "111111111111"
-
-deployment_role_arn = (
-  "arn:aws:iam::111111111111:role/platform-terraform-deploy"
-)
-
-vpc_cidr              = "10.10.0.0/16"
-public_subnet_cidrs   = ["10.10.1.0/24", "10.10.2.0/24"]
-private_subnet_cidrs  = ["10.10.11.0/24", "10.10.12.0/24"]
-database_subnet_cidrs = ["10.10.21.0/24", "10.10.22.0/24"]
-
-nat_gateway_strategy = "single"
-
-eks_endpoint_public_access = false
-eks_public_access_cidrs    = []
-
-client_vpn = {
-  enabled                    = true
-  client_cidr_block          = "10.255.0.0/22"
-  server_certificate_arn     = "arn:aws:acm:us-east-1:111111111111:certificate/server-certificate-id"
-  root_certificate_chain_arn = "arn:aws:acm:us-east-1:111111111111:certificate/client-root-certificate-id"
-  split_tunnel               = true
-  dns_servers                = []
-}
-
-cluster_admin_role_arns  = []
-cluster_viewer_role_arns = []
-
-kubernetes_version  = "1.35"
-node_instance_types = ["t3.medium"]
-node_desired_size   = 2
-node_min_size       = 2
-node_max_size       = 3
-
-rds_instance_class        = "db.t4g.micro"
-rds_allocated_storage     = 20
-rds_backup_retention_days = 3
-rds_username              = "app"
-rds_db_name               = "app"
-rds_multi_az              = false
-rds_deletion_protection   = false
-rds_skip_final_snapshot   = true
-
-ecr_force_delete         = true
-app_secret_recovery_days = 0
-
-alarm_email = ""
-
-hosted_zone_name = "example.com"
-app_domain_name  = "app.dev.example.com"
-```
+Change `aws_region`, `azs`, the CIDRs and `alarm_email` only if the defaults do not fit.
 
 `project` and `environment` form names such as `my-platform-dev` and
 `my-platform/dev/example-app`. `project` must match `PROJECT` when running
@@ -567,6 +515,10 @@ Terraform and external-dns only add records to the zone. external-dns removes on
 records that it created. If the certificate stays in `Pending validation`, the
 name servers do not match.
 
+If staging and production use separate AWS accounts, each account needs its own hosted
+zone, for example `staging.example.com`. Add its name servers as an NS record in the
+parent zone.
+
 ## 14. Apply The Root Application
 
 Apply the root ArgoCD Application:
@@ -588,7 +540,7 @@ ExternalSecret:
 
 ```bash
 kubectl get externalsecrets -A
-kubectl -n external-secrets logs deploy/external-secrets --tail=50
+kubectl -n external-secrets logs deploy/dev-external-secrets --tail=50
 kubectl -n example-app describe externalsecret example-app
 ```
 
@@ -605,24 +557,7 @@ git push
 
 Then let ArgoCD sync again.
 
-## 15. Expected Deployment Flow
-
-The expected flow is:
-
-1. Local tooling and AWS identity pass prerequisite checks.
-2. Environment tfvars exists and contains real account, role, network, EKS,
-   Client VPN, node, RDS, ECR, and secret lifecycle values.
-3. Terraform backend exists and `make init` can read `bootstrap/backend-dev.hcl`.
-4. Terraform applies the AWS infrastructure.
-5. Operators connect to the cluster through Client VPN when the EKS endpoint is
-   private.
-6. The application secret is populated from RDS outputs.
-7. The app image is pushed to ECR and the GitOps image tag is updated.
-8. ArgoCD is installed, reads the remote Git repository, and reconciles child
-   Applications.
-9. `make verify ENV=dev` passes.
-
-## 16. Verify The Deployment
+## 15. Verify The Deployment
 
 Run the read-only verification script:
 
@@ -652,6 +587,8 @@ curl -i "https://${APP_HOST}/healthz"
 curl -i "https://${APP_HOST}/readyz"
 ```
 
+Both must return 200.
+
 If the name does not resolve, check external-dns:
 
 ```bash
@@ -677,7 +614,7 @@ kubectl -n observability get secret grafana-admin \
 kubectl -n observability port-forward svc/dev-observability-vm-stack-grafana 3000:80
 ```
 
-## 17. Destroy
+## 16. Destroy
 
 Destroy Kubernetes-managed AWS resources before Terraform tears down the VPC:
 
@@ -744,6 +681,9 @@ aws ec2 describe-volumes \
   --query 'Volumes[].[VolumeId,State,Size]'
 ```
 
+`environment.json` keeps the IDs of the destroyed resources. After the next
+`make apply`, run `make configure-gitops-values ENV=dev` again and commit the result.
+
 The GitHub workflows still use the environment. Turn them off, or the next merge
 plans the whole stack again and the image push fails:
 
@@ -760,30 +700,3 @@ needed:
 ```bash
 ./bootstrap/destroy-bootstrap.sh my-platform dev us-east-1 DELETE_TERRAFORM_BACKEND
 ```
-
-## 18. Deployment Verification Checklist
-
-- [ ] `make prerequisites` passes.
-- [ ] `repoURL` in `gitops/environments/dev/environment.json` points to your fork.
-- [ ] `terraform/environments/dev.tfvars` exists and contains real values.
-- [ ] `make bootstrap ENV=dev AWS_REGION=us-east-1 PROJECT=my-platform` wrote
-      `bootstrap/backend-dev.hcl`.
-- [ ] `make init ENV=dev`, `make validate ENV=dev`, `make plan ENV=dev`, and
-      `make apply ENV=dev` completed.
-- [ ] AWS Client VPN is connected when the EKS endpoint is private.
-- [ ] `make kubeconfig ENV=dev` completed and `kubectl get nodes` returns Ready
-      nodes.
-- [ ] `make configure-app-secret ENV=dev` completed without printing secrets.
-- [ ] `make build-app ENV=dev TAG=0.1.0` pushed an image, or the GitHub Actions
-      build workflow pushed one.
-- [ ] `make set-image-tag ENV=dev TAG=0.1.0` updated rendered GitOps files.
-- [ ] `make deploy-argocd ENV=dev` installed ArgoCD.
-- [ ] `make configure-gitops-values ENV=dev` and
-      `make gitops-validate ENV=dev` completed.
-- [ ] GitOps changes under `gitops/` were committed and pushed.
-- [ ] The repository is public over HTTPS, or SSH access was registered with
-      `make configure-argocd-repository ENV=dev SSH_KEY_FILE=...`.
-- [ ] The hosted zone exists and the domain uses its name servers.
-- [ ] `make apply-argocd-apps ENV=dev` applied the root Application.
-- [ ] `make verify ENV=dev` passes.
-- [ ] `/healthz` and `/readyz` return 200 through the ALB.
