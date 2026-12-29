@@ -101,6 +101,9 @@ resource "aws_eks_addon" "vpc_cni" {
   addon_name                  = "vpc-cni"
   addon_version               = var.addon_versions.vpc_cni
   resolve_conflicts_on_create = "OVERWRITE"
+
+  # Without this, NetworkPolicy objects have no effect.
+  configuration_values = jsonencode({ enableNetworkPolicy = "true" })
 }
 
 resource "aws_eks_addon" "kube_proxy" {

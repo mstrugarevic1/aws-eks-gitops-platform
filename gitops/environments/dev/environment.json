@@ -9,6 +9,14 @@
     "region": "us-east-1",
     "clusterName": "my-platform-dev",
     "vpcId": "VPC_ID",
+    "publicSubnetCidrs": [
+      "10.10.1.0/24",
+      "10.10.2.0/24"
+    ],
+    "databaseSubnetCidrs": [
+      "10.10.21.0/24",
+      "10.10.22.0/24"
+    ],
     "roles": {
       "awsLoadBalancerController": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-dev-alb-controller",
       "clusterAutoscaler": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-dev-cluster-autoscaler",

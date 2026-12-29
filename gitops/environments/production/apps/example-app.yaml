@@ -41,3 +41,12 @@ spec:
         -
           name: "metrics.enabled"
           value: "true"
+        -
+          name: "networkPolicy.albCidrs"
+          value: "{10.30.1.0/24,10.30.2.0/24,10.30.3.0/24}"
+        -
+          name: "networkPolicy.databaseCidrs"
+          value: "{10.30.21.0/24,10.30.22.0/24,10.30.23.0/24}"
+        -
+          name: "networkPolicy.metricsNamespace"
+          value: "observability"
