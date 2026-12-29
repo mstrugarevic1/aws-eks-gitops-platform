@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Fills the application secret in AWS Secrets Manager from the RDS-managed
-# master secret and the RDS endpoint. Terraform creates the secret empty on
-# purpose, so no database credential ever lands in Terraform state.
+# Fills the application secret in AWS Secrets Manager with the RDS connection
+# settings and a signing key. The database password is not copied: External
+# Secrets reads it from the RDS-managed secret, so rotation keeps working.
 #
 # Usage: scripts/configure-app-secret.sh <env>
 #
@@ -50,7 +50,6 @@ tf_output() {
 }
 
 app_secret_name="$(tf_output app_secret_name)"
-master_secret_arn="$(tf_output rds_master_secret_arn)"
 # rds_endpoint is "host:port"; the app wants them separately.
 db_host="$(tf_output rds_endpoint)"
 db_host="${db_host%%:*}"
@@ -60,19 +59,6 @@ db_user="$(tf_output rds_username)"
 region="$(tf_output aws_region)"
 
 echo "Configuring application secret ${app_secret_name} in ${region}"
-
-# The RDS-managed secret holds {"username": ..., "password": ...}.
-master_json="$(aws secretsmanager get-secret-value \
-  --secret-id "$master_secret_arn" \
-  --region "$region" \
-  --query SecretString \
-  --output text)"
-
-db_password="$(printf '%s' "$master_json" | jq -r '.password')"
-if [ -z "$db_password" ] || [ "$db_password" = "null" ]; then
-  echo "RDS master secret has no password field" >&2
-  exit 1
-fi
 
 # Keep the existing signing key if the secret was already populated; generate
 # one otherwise. Rotating it on every run would invalidate live sessions.
@@ -90,22 +76,18 @@ else
   echo "Keeping the existing APP_SECRET_KEY"
 fi
 
-# jq builds the payload so passwords with shell or URL metacharacters survive.
 payload="$(jq -n \
   --arg host "$db_host" \
   --arg port "$db_port" \
   --arg name "$db_name" \
   --arg user "$db_user" \
-  --arg password "$db_password" \
   --arg key "$app_secret_key" \
   '{
     DB_HOST: $host,
     DB_PORT: $port,
     DB_NAME: $name,
     DB_USER: $user,
-    DB_PASSWORD: $password,
-    APP_SECRET_KEY: $key,
-    DATABASE_URL: ("postgresql://" + ($user | @uri) + ":" + ($password | @uri) + "@" + $host + ":" + $port + "/" + $name)
+    APP_SECRET_KEY: $key
   }')"
 
 # put-secret-value creates a new version of an existing secret; Terraform owns
@@ -116,7 +98,7 @@ aws secretsmanager put-secret-value \
   --secret-string "$payload" \
   --output text >/dev/null
 
-unset payload db_password app_secret_key master_json existing_json
+unset payload app_secret_key existing_json
 
-echo "Wrote keys DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DATABASE_URL, APP_SECRET_KEY"
+echo "Wrote keys DB_HOST, DB_PORT, DB_NAME, DB_USER, APP_SECRET_KEY"
 echo "External Secrets copies them into the Kubernetes Secret named in exampleApp.secretName"

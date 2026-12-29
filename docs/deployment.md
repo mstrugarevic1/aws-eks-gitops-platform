@@ -348,15 +348,20 @@ are real, and the endpoint has target network associations.
 ## 8. Fill The Application Secret
 
 Terraform creates the application secret empty so database credentials do not
-land in Terraform state. Fill it from the RDS-managed master secret:
+land in Terraform state. Fill it with the RDS connection settings and a signing
+key:
 
 ```bash
 make configure-app-secret ENV=dev
 ```
 
-The script writes `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`,
-`DATABASE_URL`, and `APP_SECRET_KEY` to the existing Secrets Manager secret. It
-does not print secret values.
+The script writes `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and
+`APP_SECRET_KEY` to the existing Secrets Manager secret. It does not print secret
+values.
+
+The database password is not copied. External Secrets reads it from the
+RDS-managed secret every minute and builds `DATABASE_URL`. When RDS rotates the
+password, Reloader restarts the application pods.
 
 ## 9. Build And Point The Example App Image
 
@@ -424,8 +429,8 @@ make gitops-validate ENV=dev
 ```
 
 This updates `gitops/environments/dev/environment.json` with values such as
-cluster name, region, VPC ID, role ARNs, ECR URL, and the application secret
-path.
+cluster name, region, VPC ID, role ARNs, ECR URL, the application secret path,
+and the ARN of the RDS-managed secret.
 
 Production GitOps tracks the `production` branch by default. Create that branch
 or change `targetRevision` in `gitops/environments/production/environment.json`
@@ -520,8 +525,7 @@ The expected flow is:
 4. Terraform applies the AWS infrastructure.
 5. Operators connect to the cluster through Client VPN when the EKS endpoint is
    private.
-6. The application secret is populated from RDS outputs and the RDS-managed
-   master secret.
+6. The application secret is populated from RDS outputs.
 7. The app image is pushed to ECR and the GitOps image tag is updated.
 8. ArgoCD is installed, reads the remote Git repository, and reconciles child
    Applications.

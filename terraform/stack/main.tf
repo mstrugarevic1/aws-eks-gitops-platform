@@ -64,9 +64,9 @@ module "client_vpn" {
 }
 
 # RDS generates and stores the master password in Secrets Manager, so no
-# password is passed in or kept in Terraform state. The application secret is
-# created empty here and filled from that managed secret by
-# `make configure-app-secret ENV=<env>`.
+# password is passed in or kept in Terraform state. External Secrets reads it
+# directly from that managed secret. The application secret is created empty here
+# and filled by `make configure-app-secret ENV=<env>`.
 
 module "rds" {
   source                      = "../modules/rds"
@@ -97,7 +97,8 @@ resource "aws_security_group_rule" "client_vpn_to_eks_api" {
   description              = "Client VPN access to the private EKS API"
 }
 
-# IRSA role for the External Secrets Operator to read the app secret.
+# IRSA role for the External Secrets Operator to read the app secret and the
+# RDS-managed master password.
 data "aws_iam_policy_document" "eso_assume" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -129,7 +130,7 @@ resource "aws_iam_role" "eso" {
 data "aws_iam_policy_document" "eso" {
   statement {
     actions   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
-    resources = [module.eks.app_secret_arn]
+    resources = [module.eks.app_secret_arn, module.rds.master_user_secret_arn]
   }
 }
 

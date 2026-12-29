@@ -1,0 +1,7 @@
+# Restarts the application when its Secret changes. Watches only the namespace it
+# runs in, so it needs no cluster-wide access to Secrets.
+fullnameOverride: reloader
+reloader:
+  watchGlobally: false
+  # Default strategy adds an env var that ArgoCD selfHeal can revert.
+  reloadStrategy: annotations

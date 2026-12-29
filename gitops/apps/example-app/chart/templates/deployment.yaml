@@ -4,6 +4,9 @@ metadata:
   name: {{ include "example-app.fullname" . }}
   labels:
     {{- include "example-app.labels" . | nindent 4 }}
+  annotations:
+    # Reloader restarts the pods when this Secret changes.
+    secret.reloader.stakater.com/reload: {{ .Values.secret.name | quote }}
 spec:
   # When the HPA owns the replica count, do not render a fixed replicas field.
   # Otherwise ArgoCD selfHeal keeps resetting replicas to replicaCount and fights
