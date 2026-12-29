@@ -40,3 +40,16 @@ Problems found during the first deployment to `dev`, with the cause and the fix.
   Helm release, `dev-external-secrets`. The IAM role and the `ClusterSecretStore`
   expect `external-secrets`.
 - Fix: the name is set in the chart values, and a test compares it with the store.
+
+## Log Collection Was Missing On Full Nodes
+
+- Problem: a `t3.medium` node runs at most 17 pods. Both managed nodes were full
+  before Alloy started. A DaemonSet pod belongs to one node, so Karpenter cannot help.
+- Fix: Alloy has the priority `system-node-critical` and takes the place of a pod that
+  can run on another node.
+
+## Verification Looked For The Wrong Deployment
+
+- Problem: `make verify` reported External Secrets as missing while it was running. The
+  chart names the Deployment `<env>-external-secrets`.
+- Fix: the script uses that name.
