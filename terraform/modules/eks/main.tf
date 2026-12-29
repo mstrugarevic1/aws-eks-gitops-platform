@@ -11,7 +11,7 @@ resource "aws_ecr_repository" "app" {
   }
 }
 
-# Created empty. `make configure-app-secret ENV=<env>` fills it, so
+# Created empty. `make configure-app-secret` fills it, so
 # no credential ever reaches Terraform state.
 resource "aws_secretsmanager_secret" "app" {
   name = var.app_secret_name

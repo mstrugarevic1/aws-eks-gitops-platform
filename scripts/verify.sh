@@ -70,7 +70,7 @@ echo "== Cluster =="
 if context="$(kubectl config current-context 2>/dev/null)"; then
   case "$context" in
     *"$cluster_name"*) pass "kubectl context: ${context}" ;;
-    *) fail "kubectl context ${context} does not look like ${cluster_name}; run make kubeconfig ENV=${env}" ;;
+    *) fail "kubectl context ${context} does not look like ${cluster_name}; run make kubeconfig" ;;
   esac
 else
   fail "no current kubectl context"
@@ -99,7 +99,7 @@ root_app="${env}-root"
 if kubectl -n "$argocd_ns" get application "$root_app" >/dev/null 2>&1; then
   pass "root Application ${root_app} exists"
 else
-  fail "root Application ${root_app} missing; run make apply-argocd-apps ENV=${env}"
+  fail "root Application ${root_app} missing; run make apply-argocd-apps"
 fi
 
 if apps="$(kubectl -n "$argocd_ns" get applications -o json 2>/dev/null)"; then

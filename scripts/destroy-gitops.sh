@@ -155,7 +155,7 @@ done
 
 echo
 if [ "$leftovers" -ne 0 ]; then
-  echo "Resources remain. Review the warnings above before running: make destroy ENV=${env}"
+  echo "Resources remain. Review the warnings above before running: make destroy"
   exit 1
 fi
-echo "ArgoCD-managed resources are gone. Next: make destroy ENV=${env}"
+echo "ArgoCD-managed resources are gone. Next: make destroy"

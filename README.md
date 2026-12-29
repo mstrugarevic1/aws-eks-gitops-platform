@@ -1,118 +1,40 @@
-# AWS EKS GitOps Platform — Multi-Environment
+# AWS EKS GitOps Platform
 
-This repository deploys isolated `dev`, `staging`, and `production` AWS
-environments using the same Terraform and GitOps architecture with
-environment-specific configuration.
+A personal practice project. It creates one environment, `dev`, on AWS: an EKS
+cluster with a PostgreSQL database, monitoring and a small example application.
 
-This is a personal learning and practice project provided as-is. Review
-security, availability, and cost settings before using it outside disposable
-environments.
-
-Terraform provisions AWS infrastructure. ArgoCD manages Kubernetes add-ons and
-workloads after each EKS cluster exists. The sample application exists only to
-validate the platform end to end.
-
-## Overview
-
-Each environment has its own Terraform variables, Terraform backend, AWS
-resources, GitOps environment config, and rendered ArgoCD Applications.
-
-### Terraform
-
-- VPC, public, private, and database subnets
-- Routing and NAT
-- EKS cluster and managed node groups
-- AWS Client VPN
-- RDS PostgreSQL
-- ECR
-- Secrets Manager entries
-- ACM certificate and its Route 53 validation record
-- IAM and IRSA roles
-- CloudWatch alarms and dashboard
-- SNS topic for alerts
-
-### ArgoCD
-
-- AWS Load Balancer Controller
-- Karpenter
-- External Secrets Operator
-- external-dns
-- metrics-server
-- Reloader
-- Grafana, VictoriaMetrics, Loki, and Grafana Alloy
-- sample application
+It was deployed to AWS with Claude Code. Alert emails were not tested.
 
 ## Architecture
 
 ![AWS EKS GitOps platform architecture](docs/images/architecture.png)
 
-## Environments
+The diagram is older than the code. There is no Client VPN now: the EKS API is
+public, but only for the addresses in `eks_public_access_cidrs`.
 
-The environment list is defined in
-`gitops/environments/environments.json`.
+## How it works
 
-```text
-dev
-staging
-production
-```
+- Terraform creates AWS. Plan runs on a pull request, apply after merge and approval.
+- ArgoCD reads `gitops/` and installs everything in the cluster.
+- A merge that changes `app/` builds the image and deploys it.
+- Make commands are for the first setup, checks and destroy.
 
-Terraform examples live in `terraform/environments/`. GitOps environment config
-lives in `gitops/environments/<env>/environment.json`.
+## Folders
 
-## Deployment
+| Folder | What is in it |
+| --- | --- |
+| `.github/` | Workflows for checks, Terraform and the application image |
+| `app/` | Example application and its Dockerfile |
+| `bootstrap/` | Scripts for the Terraform state bucket, and the ArgoCD Helm values |
+| `docs/` | Deployment guide and diagram |
+| `gitops/` | Everything ArgoCD installs in the cluster |
+| `scripts/` | Scripts used by Make and the workflows |
+| `terraform/` | AWS resources |
+| `tests/` | Tests for the Python scripts |
 
-Use [docs/deployment.md](docs/deployment.md) for the complete deployment guide:
-prerequisites, required values, credentials, networking, commands, expected
-flow, verification, and the relevant failure checks.
+## Start here
 
-## Validation
+Follow the [deployment guide](docs/deployment.md).
 
-```bash
-make fmt-check
-make check
-make validate-offline
-```
-
-CI also renders all Helm charts and checks them with kubeconform, scans the
-application image with Trivy, and runs TFLint, Checkov, Ruff, ShellCheck, Helm lint,
-actionlint, markdownlint, and Gitleaks.
-
-## Documentation
-
-- [Deployment guide](docs/deployment.md): complete environment deployment path
-
-## Cleanup
-
-Destroy Kubernetes-managed resources before Terraform-managed AWS resources:
-
-```bash
-make destroy-gitops ENV=dev
-make destroy ENV=dev
-```
-
-Destroy the Terraform backend only after the environment state is no longer
-needed:
-
-```bash
-./bootstrap/destroy-bootstrap.sh my-platform dev us-east-1 DELETE_TERRAFORM_BACKEND
-```
-
-## Before Deployment
-
-- Set your values in `terraform/environments/<env>.tfvars`. After the apply,
-  `make configure-gitops-values` writes the ARNs, IDs and image repository into
-  `environment.json`.
-- In a fork, set `repoURL` in `environment.json`.
-- Create the `production` Git branch or change the production GitOps
-  `targetRevision` to an immutable release tag or commit SHA before applying it.
-- Set `hosted_zone_name` and `app_domain_name` to a domain you own. The Route 53
-  zone must already exist in the target account.
-- Only `dev` was deployed to AWS, with Claude Code and a public EKS endpoint limited to
-  one IP address. Client VPN, `staging`, `production`, image promotion and alert emails
-  were not tested.
-
-## Disclaimer
-
-This repository is provided as-is. No guarantee is made regarding correctness,
-security, availability, compatibility, cost, or operational outcome.
+It costs money while it runs. This project comes without any guarantee, so review the
+settings before you use it for anything important.

@@ -79,5 +79,5 @@ echo
 echo "Backend config written to ${backend_file}"
 echo
 echo "Next steps:"
-echo "  make init ENV=${env} AWS_REGION=${region}"
-echo "  make plan ENV=${env} AWS_REGION=${region}"
+echo "  make init"
+echo "  make plan"
