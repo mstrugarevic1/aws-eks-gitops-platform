@@ -32,7 +32,6 @@ module "eks" {
   node_desired_size        = var.node_desired_size
   node_min_size            = var.node_min_size
   node_max_size            = var.node_max_size
-  endpoint_public_access   = var.eks_endpoint_public_access
   public_access_cidrs      = var.eks_public_access_cidrs
   ecr_repository_name      = local.ecr_repository_name
   ecr_force_delete         = var.ecr_force_delete
@@ -50,40 +49,17 @@ check "kube_proxy_version" {
   }
 }
 
-check "eks_public_access_cidrs" {
-  assert {
-    condition     = !var.eks_endpoint_public_access || length(nonsensitive(var.eks_public_access_cidrs)) > 0
-    error_message = "eks_public_access_cidrs must contain at least one CIDR when eks_endpoint_public_access is true."
-  }
-}
-
-module "client_vpn" {
-  count  = var.client_vpn.enabled ? 1 : 0
-  source = "../modules/client-vpn"
-
-  name                       = local.name
-  vpc_id                     = module.network.vpc_id
-  vpc_cidr                   = var.vpc_cidr
-  subnet_ids                 = module.network.private_subnet_ids
-  client_cidr_block          = var.client_vpn.client_cidr_block
-  server_certificate_arn     = var.client_vpn.server_certificate_arn
-  root_certificate_chain_arn = var.client_vpn.root_certificate_chain_arn
-  split_tunnel               = var.client_vpn.split_tunnel
-  dns_servers                = var.client_vpn.dns_servers
-  connection_logging         = var.client_vpn_connection_logging
-}
-
 # RDS generates and stores the master password in Secrets Manager, so no
 # password is passed in or kept in Terraform state. External Secrets reads it
 # directly from that managed secret. The application secret is created empty here
-# and filled by `make configure-app-secret ENV=<env>`.
+# and filled by `make configure-app-secret`.
 
 module "rds" {
   source                      = "../modules/rds"
   name                        = local.name
   vpc_id                      = module.network.vpc_id
   database_subnet_ids         = module.network.database_subnet_ids
-  allowed_security_group_ids  = concat([module.eks.cluster_security_group_id], var.client_vpn.enabled ? [module.client_vpn[0].security_group_id] : [])
+  allowed_security_group_ids  = [module.eks.cluster_security_group_id]
   db_name                     = var.rds_db_name
   instance_class              = var.rds_instance_class
   allocated_storage           = var.rds_allocated_storage
@@ -93,18 +69,6 @@ module "rds" {
   multi_az                    = var.rds_multi_az
   deletion_protection         = var.rds_deletion_protection
   skip_final_snapshot         = var.rds_skip_final_snapshot
-}
-
-resource "aws_security_group_rule" "client_vpn_to_eks_api" {
-  count = var.client_vpn.enabled ? 1 : 0
-
-  type                     = "ingress"
-  security_group_id        = module.eks.cluster_security_group_id
-  source_security_group_id = module.client_vpn[0].security_group_id
-  from_port                = 443
-  to_port                  = 443
-  protocol                 = "tcp"
-  description              = "Client VPN access to the private EKS API"
 }
 
 # IRSA role for the External Secrets Operator to read the app secret and the

@@ -14,20 +14,9 @@ variable "kubernetes_version" {
   default     = "1.35"
 }
 
-variable "endpoint_public_access" {
-  type        = bool
-  description = "Whether the Kubernetes API server is reachable from outside the VPC."
-  default     = false
-}
-
 variable "public_access_cidrs" {
   type        = list(string)
-  description = "CIDRs allowed to reach the public Kubernetes API endpoint when endpoint_public_access is true. No default: a documentation-range placeholder here would silently become the real allow-list."
-
-  validation {
-    condition     = !contains([for cidr in var.public_access_cidrs : cidr], "0.0.0.0/0")
-    error_message = "Refusing to open the Kubernetes API to the whole internet. Set public_access_cidrs to an operator or VPN address."
-  }
+  description = "CIDRs allowed to reach the public Kubernetes API endpoint. Validated in terraform/stack."
 }
 
 variable "node_instance_types" {

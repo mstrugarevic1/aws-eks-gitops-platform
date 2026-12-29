@@ -110,10 +110,6 @@ output "rds_username" {
   value = module.rds.username
 }
 
-output "client_vpn_endpoint_id" {
-  value = try(module.client_vpn[0].endpoint_id, null)
-}
-
 output "hosted_zone_name" {
   value = var.hosted_zone_name
 }
