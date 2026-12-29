@@ -37,6 +37,8 @@ for key in sys.argv[2].split("."):
 print(value)
 ' "$env_json" "$1"; }
 
+"$(dirname "$0")/check-context.sh" "$env"
+
 argocd_ns="$(json_get argocdNamespace)"
 app_ns="$(json_get namespaces.app)"
 obs_ns="$(json_get namespaces.observability)"

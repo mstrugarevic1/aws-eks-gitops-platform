@@ -38,3 +38,6 @@ spec:
         -
           name: "image.tag"
           value: "0.1.0"
+        -
+          name: "metrics.enabled"
+          value: "true"

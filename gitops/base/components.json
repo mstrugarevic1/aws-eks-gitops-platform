@@ -167,7 +167,8 @@
       "valueFilesFromEnv": ["exampleApp.valuesFile"],
       "helmParametersFromEnv": [
         { "name": "image.repository", "valueRef": "exampleApp.image.repository" },
-        { "name": "image.tag", "valueRef": "exampleApp.image.tag" }
+        { "name": "image.tag", "valueRef": "exampleApp.image.tag" },
+        { "name": "metrics.enabled", "valueRef": "addons.observability" }
       ],
       "source": { "path": "gitops/apps/example-app/chart" }
     }

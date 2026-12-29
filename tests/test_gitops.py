@@ -118,6 +118,14 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(parameters["image.repository"], env["exampleApp"]["image"]["repository"])
         self.assertEqual(parameters["image.tag"], env["exampleApp"]["image"]["tag"])
 
+    def test_app_metrics_follow_the_observability_addon(self):
+        env = env_fixture()
+        for enabled, expected in ((True, "true"), (False, "false")):
+            env["addons"]["observability"] = enabled
+            manifest = gitops.app_manifest(env, component("example-app"))
+            parameters = {p["name"]: p["value"] for p in manifest["spec"]["source"]["helm"]["parameters"]}
+            self.assertEqual(parameters["metrics.enabled"], expected)
+
     def test_root_application_points_at_the_rendered_apps_directory(self):
         env = env_fixture()
         root = gitops.root_manifest(env)
@@ -257,6 +265,18 @@ class ValidationTest(unittest.TestCase):
                 value = gitops.nested_get(env, path)
                 for other in others - {name}:
                     self.assertNotIn(other, value, f"{name}: {path}={value}")
+
+    def test_project_name_may_contain_an_environment_name(self):
+        env = env_fixture("production")
+        env["aws"]["clusterName"] = "devops-platform-production"
+        env["exampleApp"]["secretManagerPath"] = "devops-platform/production/example-app"
+        self.assertEqual(gitops.references_env(env, "dev"), [])
+
+    def test_references_to_another_environment_are_found(self):
+        self.assertEqual(
+            gitops.references_env(env_fixture("dev"), "dev"),
+            ["aws.clusterName", "exampleApp.secretManagerPath", "exampleApp.valuesFile"],
+        )
 
     def test_image_tag_is_never_latest(self):
         for name in gitops.registered_envs():

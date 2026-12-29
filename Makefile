@@ -15,7 +15,7 @@ GITOPS_ENV_DIR := gitops/environments/$(ENV)
 # provider data. The path is relative to the Terraform root module.
 export TF_DATA_DIR := .terraform/$(ENV)
 
-.PHONY: prerequisites bootstrap init fmt fmt-check validate validate-offline plan apply destroy destroy-gitops clean check kubeconfig configure-app-secret configure-gitops-values set-image-tag build-app gitops-render gitops-validate deploy-argocd configure-argocd-repository apply-argocd-apps verify render-observability
+.PHONY: prerequisites bootstrap init fmt fmt-check validate validate-offline plan apply destroy destroy-gitops clean check kubeconfig configure-app-secret configure-gitops-values set-image-tag build-app gitops-render gitops-validate deploy-argocd configure-argocd-repository apply-argocd-apps check-context verify render-charts
 
 # Fails on the first missing tool instead of half way through a deploy.
 prerequisites:
@@ -124,7 +124,11 @@ gitops-render:
 gitops-validate:
 	python3 scripts/gitops.py validate $(ENV)
 
-deploy-argocd:
+# Stops before touching the cluster if kubectl points at another one.
+check-context:
+	@./scripts/check-context.sh $(ENV)
+
+deploy-argocd: check-context
 	helm repo add argo https://argoproj.github.io/argo-helm
 	helm repo update argo
 	helm upgrade --install argocd argo/argo-cd \
@@ -134,7 +138,7 @@ deploy-argocd:
 
 # Registers the Git repository ArgoCD pulls from. SSH_KEY_FILE is a path to a
 # private deploy key; it is read by kubectl and never written into the repo.
-configure-argocd-repository:
+configure-argocd-repository: check-context
 	@test -n "$(SSH_KEY_FILE)" || { echo "usage: make configure-argocd-repository ENV=<env> SSH_KEY_FILE=~/.ssh/argocd_deploy_key"; exit 1; }
 	@test -f "$(SSH_KEY_FILE)" || { echo "no such key file: $(SSH_KEY_FILE)"; exit 1; }
 	@set -e; \
@@ -149,7 +153,7 @@ configure-argocd-repository:
 		| kubectl apply -f -; \
 	echo "Registered $$REPO_URL with ArgoCD in namespace $$ARGOCD_NS"
 
-apply-argocd-apps: gitops-validate
+apply-argocd-apps: gitops-validate check-context
 	kubectl apply -f $(GITOPS_ENV_DIR)/root-app.yaml
 
 verify:
@@ -173,17 +177,6 @@ build-app:
 	docker push "$$ECR_URL:$(TAG)"; \
 	echo "Pushed $$ECR_URL:$(TAG). Next: make set-image-tag ENV=$(ENV) TAG=$(TAG)"
 
-render-observability:
-	helm template vm-stack vm/victoria-metrics-k8s-stack \
-		--namespace observability \
-		--values gitops/addons/observability/victoria-metrics-k8s-stack-values.yaml \
-		>/tmp/vm-stack-rendered.yaml
-	helm template loki grafana/loki \
-		--namespace observability \
-		--values gitops/addons/observability/loki-values.yaml \
-		>/tmp/loki-rendered.yaml
-	helm template alloy grafana/alloy \
-		--namespace observability \
-		--values gitops/addons/observability/alloy-values.yaml \
-		>/tmp/alloy-rendered.yaml
-	@echo "Rendered observability manifests to /tmp/vm-stack-rendered.yaml, /tmp/loki-rendered.yaml, /tmp/alloy-rendered.yaml"
+# Renders every chart at its pinned version, for every environment. Needs PyYAML.
+render-charts:
+	python3 scripts/render-charts.py /tmp/rendered

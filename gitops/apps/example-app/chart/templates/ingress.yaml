@@ -15,24 +15,22 @@ metadata:
     {{- $_ := set $annotations "alb.ingress.kubernetes.io/listen-ports" "[{\"HTTP\":80},{\"HTTPS\":443}]" -}}
     {{- $_ := set $annotations "alb.ingress.kubernetes.io/ssl-redirect" "443" -}}
     {{- end }}
+    {{- $_ := set $annotations "alb.ingress.kubernetes.io/actions.deny-metrics" "{\"type\":\"fixed-response\",\"fixedResponseConfig\":{\"contentType\":\"text/plain\",\"statusCode\":\"404\",\"messageBody\":\"not found\"}}" -}}
     {{- toYaml $annotations | nindent 4 }}
 spec:
   ingressClassName: {{ .Values.ingress.className }}
   rules:
-    {{- if .Values.ingress.host }}
-    - host: {{ .Values.ingress.host | quote }}
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: {{ include "example-app.fullname" . }}
-                port:
-                  name: http
-    {{- else }}
     - http:
         paths:
+          # Metrics are for the in-cluster scraper only. The app serves them even
+          # when metrics.enabled is false, so the ALB always answers 404 here.
+          - path: {{ .Values.metrics.path }}
+            pathType: Prefix
+            backend:
+              service:
+                name: deny-metrics
+                port:
+                  name: use-annotation
           - path: /
             pathType: Prefix
             backend:
@@ -40,5 +38,7 @@ spec:
                 name: {{ include "example-app.fullname" . }}
                 port:
                   name: http
-    {{- end }}
+      {{- if .Values.ingress.host }}
+      host: {{ .Values.ingress.host | quote }}
+      {{- end }}
 {{- end }}
