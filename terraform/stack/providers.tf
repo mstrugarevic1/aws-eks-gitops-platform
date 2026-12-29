@@ -1,9 +1,12 @@
 provider "aws" {
   region = var.aws_region
 
-  assume_role {
-    role_arn     = var.deployment_role_arn
-    session_name = "${var.project}-${var.environment}-terraform"
+  dynamic "assume_role" {
+    for_each = var.assume_deployment_role ? [1] : []
+    content {
+      role_arn     = var.deployment_role_arn
+      session_name = "${var.project}-${var.environment}-terraform"
+    }
   }
 
   default_tags {

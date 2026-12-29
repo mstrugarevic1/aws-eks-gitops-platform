@@ -1,5 +1,6 @@
-# One-time trust anchor for application CI. Apply this locally with admin
-# credentials; GitHub Actions uses the role only to push and copy app images.
+# One-time trust anchor for GitHub Actions. Apply this locally with admin
+# credentials. It creates the role that pushes app images, and the roles that
+# plan and apply terraform/stack (terraform-roles.tf).
 
 data "tls_certificate" "github" {
   url = "https://token.actions.githubusercontent.com"

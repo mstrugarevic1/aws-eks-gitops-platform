@@ -27,6 +27,12 @@ variable "deployment_role_arn" {
   type        = string
 }
 
+variable "assume_deployment_role" {
+  description = "Set to false in GitHub Actions, which already runs as the plan or deployment role."
+  type        = bool
+  default     = true
+}
+
 variable "azs" {
   type        = list(string)
   description = "Availability zones for this environment."
@@ -72,7 +78,8 @@ variable "eks_endpoint_public_access" {
 
 variable "eks_public_access_cidrs" {
   type        = list(string)
-  description = "CIDRs allowed to reach the public EKS API endpoint when public access is enabled."
+  description = "CIDRs allowed to reach the public EKS API endpoint when public access is enabled. Sensitive because plans are public in GitHub Actions."
+  sensitive   = true
 
   validation {
     condition     = alltrue([for c in var.eks_public_access_cidrs : can(cidrnetmask(c))])
@@ -165,7 +172,8 @@ variable "rds_skip_final_snapshot" {
 
 variable "alarm_email" {
   type        = string
-  description = "Email address to notify on CloudWatch alarms. Leave empty to skip the email subscription."
+  description = "Email address to notify on CloudWatch alarms. Leave empty to skip the email subscription. Sensitive because plans are public in GitHub Actions."
+  sensitive   = true
 }
 
 variable "tags" {

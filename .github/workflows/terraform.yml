@@ -1,0 +1,43 @@
+name: Terraform
+
+# Pull requests show the plan. After a merge, apply waits for approval in the
+# "<env>-apply" GitHub Environment. An environment without the TF_* repository
+# variables is skipped.
+on:
+  pull_request:
+    paths: ["terraform/stack/**", "terraform/modules/**", ".github/workflows/terraform.yml"]
+  push:
+    branches: ["main"]
+    paths: ["terraform/stack/**", "terraform/modules/**", ".github/workflows/terraform.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      environments: ${{ steps.read.outputs.environments }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: echo "environments=$(jq -c .environments gitops/environments/environments.json)" >> "$GITHUB_OUTPUT"
+
+  terraform:
+    needs: discover
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: ${{ fromJSON(needs.discover.outputs.environments) }}
+    uses: ./.github/workflows/terraform-environment.yml
+    with:
+      environment: ${{ matrix.environment }}
+      plan_role_arn: ${{ vars[format('TF_PLAN_ROLE_ARN_{0}', matrix.environment)] }}
+      deploy_role_arn: ${{ vars[format('TF_DEPLOY_ROLE_ARN_{0}', matrix.environment)] }}
+    secrets:
+      tfvars: ${{ secrets[format('TFVARS_{0}', matrix.environment)] }}
+    permissions:
+      contents: read
+      actions: read
+      id-token: write

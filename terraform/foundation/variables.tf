@@ -32,3 +32,21 @@ variable "role_name" {
   description = "Name of the IAM role GitHub Actions assumes through OIDC."
   default     = "my-platform-ecr-push"
 }
+
+variable "stack_name" {
+  type        = string
+  description = "\"<project>-<environment>\" of terraform/stack. The deployment role may only manage IAM resources with this prefix."
+  default     = "my-platform-dev"
+}
+
+variable "plan_role_name" {
+  type        = string
+  description = "Name of the read-only role for terraform plan in GitHub Actions. Must not start with stack_name."
+  default     = "platform-terraform-plan"
+}
+
+variable "deploy_role_name" {
+  type        = string
+  description = "Name of the role that applies terraform/stack. Must not start with stack_name."
+  default     = "platform-terraform-deploy"
+}
