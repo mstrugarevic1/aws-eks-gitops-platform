@@ -129,7 +129,7 @@ deploy-argocd: check-context
 	helm upgrade --install argocd argo/argo-cd \
 		--version $(ARGOCD_CHART_VERSION) \
 		--namespace argocd --create-namespace \
-		--values deploy/argocd/install/values.yaml
+		--values bootstrap/argocd-values.yaml
 
 # Registers the Git repository ArgoCD pulls from. SSH_KEY_FILE is a path to a
 # private deploy key; it is read by kubectl and never written into the repo.
