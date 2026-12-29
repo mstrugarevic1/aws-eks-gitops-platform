@@ -2,7 +2,10 @@ name: Build app image
 
 # A merge to main that changes app/ builds one image and deploys it to dev.
 # Staging and production get the same image through promote-app.yml.
+# Pull requests only build, test and scan.
 on:
+  pull_request:
+    paths: ["app/**", ".github/workflows/build-app.yml"]
   push:
     branches: ["main"]
     paths: ["app/**"]
@@ -12,14 +15,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-app
+  group: build-app-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: dev
+    # No environment on pull requests, so they never see the AWS role.
+    environment: ${{ github.event_name != 'pull_request' && 'dev' || '' }}
     permissions:
       contents: read
       # Only this job needs a token to assume the AWS role.
@@ -46,6 +50,17 @@ jobs:
           curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8000/healthz
           curl -fsS http://localhost:8000/readyz
           curl -fsS http://localhost:8000/metrics | grep -q '^example_app_up'
+
+      # Pinned to a commit: tags of this action can be moved.
+      - name: Scan for fixable HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: example-app:ci
+          version: v0.77.0
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
 
       # Without the AWS role the workflow stops here and stays green.
       - name: AWS is not set up
