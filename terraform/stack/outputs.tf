@@ -132,6 +132,10 @@ output "app_domain_name" {
   value = var.app_domain_name
 }
 
+output "app_url" {
+  value = "https://${var.app_domain_name}"
+}
+
 output "app_certificate_arn" {
   description = "Validated ACM certificate for the ALB."
   value       = aws_acm_certificate_validation.app.certificate_arn
