@@ -432,6 +432,11 @@ This updates `gitops/environments/dev/environment.json` with values such as
 cluster name, region, VPC ID, role ARNs, ECR URL, the application secret path,
 and the ARN of the RDS-managed secret.
 
+Alertmanager alerts are off by default. To get them by email, set `alarm_email` in
+the environment tfvars file, set `alerts.email` to `true` in `environment.json`,
+and run `make gitops-render ENV=dev`. Confirm the subscription email that AWS
+sends, or no alert arrives. Do not commit the email address.
+
 Production GitOps tracks the `production` branch by default. Create that branch
 or change `targetRevision` in `gitops/environments/production/environment.json`
 to the release tag or commit SHA you want ArgoCD to reconcile.

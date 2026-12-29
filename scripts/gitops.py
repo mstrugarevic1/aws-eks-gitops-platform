@@ -268,8 +268,50 @@ def external_secret_manifests(env):
     ]
 
 
+def alertmanager_values(env):
+    """Send warning and critical alerts to the SNS topic, which emails them."""
+    return {
+        # The VM operator copies this annotation to the ServiceAccount it creates.
+        "spec": {
+            "managedMetadata": {
+                "annotations": {"eks.amazonaws.com/role-arn": env["aws"]["roles"]["alertmanager"]}
+            }
+        },
+        "config": {
+            "route": {
+                "receiver": "blackhole",
+                "group_by": ["alertname", "namespace"],
+                "repeat_interval": "12h",
+                "routes": [{"receiver": "sns", "matchers": ['severity=~"warning|critical"']}],
+            },
+            "receivers": [
+                {"name": "blackhole"},
+                {
+                    "name": "sns",
+                    "sns_configs": [
+                        {
+                            "topic_arn": env["alerts"]["snsTopicArn"],
+                            "sigv4": {"region": env["aws"]["region"]},
+                            "send_resolved": True,
+                        }
+                    ],
+                },
+            ],
+        },
+    }
+
+
 def addon_values(env):
     roles = env["aws"]["roles"]
+    vm_stack = {
+        "grafana": {
+            "serviceAccount": {
+                "annotations": {"eks.amazonaws.com/role-arn": roles["grafanaCloudWatch"]}
+            }
+        }
+    }
+    if env["alerts"]["email"]:
+        vm_stack["alertmanager"] = alertmanager_values(env)
     return {
         "aws-load-balancer-controller-values.yaml": {
             "fullnameOverride": "aws-load-balancer-controller",
@@ -303,15 +345,7 @@ def addon_values(env):
                 "annotations": {"eks.amazonaws.com/role-arn": roles["externalSecrets"]}
             },
         },
-        "vm-stack-values.yaml": {
-            "grafana": {
-                "serviceAccount": {
-                    "annotations": {
-                        "eks.amazonaws.com/role-arn": roles["grafanaCloudWatch"]
-                    }
-                }
-            }
-        },
+        "vm-stack-values.yaml": vm_stack,
     }
 
 
@@ -355,6 +389,8 @@ def apply_outputs(env, outputs):
     env["aws"]["roles"]["clusterAutoscaler"] = outputs["ca_arn"]
     env["aws"]["roles"]["externalSecrets"] = outputs["eso_arn"]
     env["aws"]["roles"]["grafanaCloudWatch"] = outputs["grafana_arn"]
+    env["aws"]["roles"]["alertmanager"] = outputs["alertmanager_arn"]
+    env["alerts"]["snsTopicArn"] = outputs["alerts_topic_arn"]
     env["exampleApp"]["image"]["repository"] = outputs["ecr_url"]
     env["exampleApp"]["secretManagerPath"] = outputs["secret_path"]
     env["exampleApp"]["databaseSecretArn"] = outputs["db_secret_arn"]
@@ -370,6 +406,8 @@ def configure_values(env_name):
         "ca_arn": terraform_output("cluster_autoscaler_role_arn"),
         "eso_arn": terraform_output("eso_role_arn"),
         "grafana_arn": terraform_output("grafana_cloudwatch_role_arn"),
+        "alertmanager_arn": terraform_output("alertmanager_role_arn"),
+        "alerts_topic_arn": terraform_output("alerts_topic_arn"),
         "ecr_url": terraform_output("ecr_repository_url"),
         "secret_path": terraform_output("app_secret_name"),
         "db_secret_arn": terraform_output("rds_master_secret_arn"),
@@ -425,6 +463,8 @@ def validate(env_name):
         "aws.roles.clusterAutoscaler",
         "aws.roles.externalSecrets",
         "aws.roles.grafanaCloudWatch",
+        "aws.roles.alertmanager",
+        "alerts.snsTopicArn",
         "namespaces.system",
         "namespaces.externalSecrets",
         "namespaces.observability",

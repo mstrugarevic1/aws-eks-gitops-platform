@@ -48,6 +48,16 @@ output "grafana_cloudwatch_role_arn" {
   value       = aws_iam_role.grafana.arn
 }
 
+output "alertmanager_role_arn" {
+  description = "Annotate the Alertmanager ServiceAccount with this role ARN for SNS."
+  value       = aws_iam_role.alertmanager.arn
+}
+
+output "alerts_topic_arn" {
+  description = "SNS topic for CloudWatch alarms and Alertmanager alerts."
+  value       = module.observability.sns_topic_arn
+}
+
 output "aws_region" {
   description = "Region this environment is deployed in. Consumed by make kubeconfig and make configure-app-secret."
   value       = var.aws_region

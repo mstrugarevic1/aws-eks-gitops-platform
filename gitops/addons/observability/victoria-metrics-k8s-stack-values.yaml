@@ -88,8 +88,18 @@ vmalert:
   spec:
     selectAllByDefault: true
 
+# Alerts are not sent anywhere unless alerts.email is true in environment.json.
 alertmanager:
   enabled: true
+
+# EKS does not expose these control plane components, so scraping them only causes
+# false alerts.
+kubeScheduler:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeEtcd:
+  enabled: false
 
 kube-state-metrics:
   enabled: true

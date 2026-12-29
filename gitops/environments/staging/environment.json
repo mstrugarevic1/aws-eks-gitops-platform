@@ -13,7 +13,8 @@
       "awsLoadBalancerController": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-alb-controller",
       "clusterAutoscaler": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-cluster-autoscaler",
       "externalSecrets": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-external-secrets",
-      "grafanaCloudWatch": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-grafana-cloudwatch"
+      "grafanaCloudWatch": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-grafana-cloudwatch",
+      "alertmanager": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-alertmanager"
     }
   },
   "namespaces": {
@@ -42,6 +43,10 @@
     "secretName": "example-app",
     "secretManagerPath": "my-platform/staging/example-app",
     "databaseSecretArn": "arn:aws:secretsmanager:us-east-1:AWS_ACCOUNT_ID:secret:REPLACE_ME"
+  },
+  "alerts": {
+    "email": false,
+    "snsTopicArn": "arn:aws:sns:us-east-1:AWS_ACCOUNT_ID:my-platform-staging-alerts"
   },
   "syncPolicy": {
     "automated": {

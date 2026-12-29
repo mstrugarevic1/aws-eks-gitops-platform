@@ -126,6 +126,21 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(root["spec"]["source"]["repoURL"], env["repoURL"])
 
 
+class AlertsTest(unittest.TestCase):
+    def test_alert_emails_are_off_by_default(self):
+        for name in gitops.registered_envs():
+            values = gitops.addon_values(gitops.env_config(name))["vm-stack-values.yaml"]
+            self.assertNotIn("alertmanager", values, name)
+
+    def test_enabled_alert_emails_go_to_the_sns_topic(self):
+        env = env_fixture()
+        env["alerts"]["email"] = True
+        config = gitops.addon_values(env)["vm-stack-values.yaml"]["alertmanager"]["config"]
+        receivers = {r["name"]: r for r in config["receivers"]}
+        target = config["route"]["routes"][0]["receiver"]
+        self.assertEqual(receivers[target]["sns_configs"][0]["topic_arn"], env["alerts"]["snsTopicArn"])
+
+
 class SecretTest(unittest.TestCase):
     def test_external_secret_uses_the_configured_secrets_manager_path(self):
         env = env_fixture()
@@ -171,6 +186,8 @@ class ConfigureValuesTest(unittest.TestCase):
             "ca_arn": "arn:aws:iam::123456789012:role/ca",
             "eso_arn": "arn:aws:iam::123456789012:role/eso",
             "grafana_arn": "arn:aws:iam::123456789012:role/grafana",
+            "alertmanager_arn": "arn:aws:iam::123456789012:role/alertmanager",
+            "alerts_topic_arn": "arn:aws:sns:us-east-1:123456789012:my-platform-dev-alerts",
             "ecr_url": "123456789012.dkr.ecr.us-east-1.amazonaws.com/my-platform-dev/example-app",
             "secret_path": "my-platform/dev/example-app",
             "db_secret_arn": "arn:aws:secretsmanager:us-east-1:123456789012:secret:rds!db-abc",
