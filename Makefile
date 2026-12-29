@@ -145,8 +145,8 @@ configure-argocd-repository: check-context
 	@test -n "$(SSH_KEY_FILE)" || { echo "usage: make configure-argocd-repository ENV=<env> SSH_KEY_FILE=~/.ssh/argocd_deploy_key"; exit 1; }
 	@test -f "$(SSH_KEY_FILE)" || { echo "no such key file: $(SSH_KEY_FILE)"; exit 1; }
 	@set -e; \
-	REPO_URL="$$(python3 -c 'import json; print(json.load(open("$(GITOPS_ENV_DIR)/environment.json"))["repoURL"])')"; \
-	ARGOCD_NS="$$(python3 -c 'import json; print(json.load(open("$(GITOPS_ENV_DIR)/environment.json"))["argocdNamespace"])')"; \
+	REPO_URL="$$(jq -er .repoURL $(GITOPS_ENV_DIR)/environment.json)"; \
+	ARGOCD_NS="$$(jq -er .argocdNamespace $(GITOPS_ENV_DIR)/environment.json)"; \
 	kubectl -n "$$ARGOCD_NS" create secret generic argocd-repo-$(ENV) \
 		--from-literal=type=git \
 		--from-literal=url="$$REPO_URL" \

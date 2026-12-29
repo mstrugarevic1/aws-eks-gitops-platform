@@ -43,4 +43,3 @@ dist/
 
 # Rendered local validation output
 *.rendered.yaml
-lessons_learned.md
