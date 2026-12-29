@@ -78,6 +78,7 @@ kubeconform, actionlint, markdownlint, and Gitleaks.
 ## Documentation
 
 - [Deployment guide](docs/deployment.md): complete environment deployment path
+- [Lessons learned](docs/lessons-learned.md): problems of the first deployment
 - [Sample application](app/README.md)
 
 ## Cleanup
@@ -104,8 +105,9 @@ needed:
   `targetRevision` to an immutable release tag or commit SHA before applying it.
 - Set `hosted_zone_name` and `app_domain_name` to a domain you own. The Route 53
   zone must already exist in the target account.
-- Validate the full flow in real AWS accounts for `dev`, `staging`, and
-  `production`.
+- Only `dev` was deployed to a real AWS account, with a public EKS endpoint limited
+  to one IP address. Client VPN, `staging`, `production`, image promotion and alert
+  emails were not tested.
 
 ## Disclaimer
 
