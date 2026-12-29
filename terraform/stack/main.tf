@@ -3,7 +3,7 @@ locals {
   name = "${var.project}-${var.environment}"
 
   # Secrets Manager path for the example application secret. The same value is
-  # written into gitops/environments/<env>/environment.json as
+  # written into gitops/environments/dev/environment.json as
   # exampleApp.secretManagerPath, so ExternalSecret and Terraform always agree.
   app_secret_name = "${var.project}/${var.environment}/example-app"
 

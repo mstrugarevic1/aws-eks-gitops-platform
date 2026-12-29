@@ -1,7 +1,6 @@
 name: Build app image
 
 # A merge to main that changes app/ builds one image and deploys it to dev.
-# Staging and production get the same image through promote-app.yml.
 # Pull requests only build, test and scan.
 on:
   pull_request:
@@ -110,7 +109,7 @@ jobs:
         env:
           TAG: ${{ needs.build.outputs.tag }}
         run: |
-          make set-image-tag ENV=dev TAG="$TAG"
+          make set-image-tag TAG="$TAG"
           if git diff --quiet -- gitops; then
             echo "dev already uses $TAG"
             exit 0

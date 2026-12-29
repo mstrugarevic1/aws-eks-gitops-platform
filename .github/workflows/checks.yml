@@ -10,18 +10,6 @@ permissions:
   contents: read
 
 jobs:
-  # The list of environments lives in one place; every matrix below reads it.
-  discover:
-    runs-on: ubuntu-latest
-    outputs:
-      environments: ${{ steps.read.outputs.environments }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: read
-        run: |
-          envs="$(python3 -c 'import json; print(json.dumps(json.load(open("gitops/environments/environments.json"))["environments"]))')"
-          echo "environments=${envs}" >> "$GITHUB_OUTPUT"
-
   terraform:
     runs-on: ubuntu-latest
     steps:
@@ -106,7 +94,6 @@ jobs:
 
   gitops:
     runs-on: ubuntu-latest
-    needs: discover
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v7
@@ -123,9 +110,7 @@ jobs:
       # match what the renderer produces from the committed configuration.
       - name: rendered manifests are up to date
         run: |
-          for env in $(echo '${{ needs.discover.outputs.environments }}' | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin)))'); do
-            python3 scripts/gitops.py render "$env"
-          done
+          python3 scripts/gitops.py render dev
           git diff --exit-code -- gitops
 
   kubernetes:
@@ -174,9 +159,9 @@ jobs:
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
             /tmp/rendered/manifests \
-            gitops/environments/*/root-app.yaml \
-            gitops/environments/*/apps/*.yaml \
-            gitops/environments/*/manifests/*/*.yaml
+            gitops/environments/dev/root-app.yaml \
+            gitops/environments/dev/apps/*.yaml \
+            gitops/environments/dev/manifests/*/*.yaml
 
   repository:
     runs-on: ubuntu-latest

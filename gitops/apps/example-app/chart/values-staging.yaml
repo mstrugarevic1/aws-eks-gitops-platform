@@ -1,6 +1,0 @@
-# Staging values. The image, the host and the certificate come from
-# gitops/environments/staging/environment.json (exampleApp).
-
-config:
-  appEnv: "staging"
-  logLevel: "INFO"
