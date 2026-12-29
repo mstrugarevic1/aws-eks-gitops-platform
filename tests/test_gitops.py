@@ -86,6 +86,17 @@ class ManifestTest(unittest.TestCase):
         self.assertIn("CreateNamespace=true", with_ns["spec"]["syncPolicy"]["syncOptions"])
         self.assertNotIn("syncOptions", without_ns["spec"]["syncPolicy"])
 
+    def test_components_that_install_crds_use_server_side_apply(self):
+        env = env_fixture()
+        for name in (
+            "aws-load-balancer-controller",
+            "external-secrets",
+            "observability-vm-stack",
+            "observability-alloy",
+        ):
+            manifest = gitops.app_manifest(env, component(name))
+            self.assertIn("ServerSideApply=true", manifest["spec"]["syncPolicy"]["syncOptions"], name)
+
     def test_helm_chart_component_pins_a_target_revision(self):
         env = env_fixture()
         manifest = gitops.app_manifest(env, component("metrics-server"))
