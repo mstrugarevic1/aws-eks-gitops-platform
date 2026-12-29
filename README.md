@@ -81,7 +81,6 @@ actionlint, markdownlint, and Gitleaks.
 ## Documentation
 
 - [Deployment guide](docs/deployment.md): complete environment deployment path
-- [Lessons learned](docs/lessons-learned.md): problems of the first deployment
 - [Sample application](app/README.md)
 
 ## Cleanup
