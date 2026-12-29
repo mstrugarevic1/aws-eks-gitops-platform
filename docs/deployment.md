@@ -88,11 +88,20 @@ credentials for that account:
 ```bash
 terraform -chdir=terraform/foundation init
 terraform -chdir=terraform/foundation apply -state=dev.tfstate \
-  -var github_repo=<owner>/aws-eks-gitops-platform \
+  -var github_repo=<repository-in-oidc-subject> \
   -var github_environment=dev \
   -var stack_name=my-platform-dev \
   -var ecr_repository_name=my-platform-dev/example-app \
   -var aws_region=us-east-1
+```
+
+GitHub puts the repository in the OIDC subject as `owner/name` or, with immutable
+subjects, as `owner@id/name@id`. The roles accept only an exact match. Read the
+value for `github_repo` with:
+
+```bash
+gh api repos/<owner>/aws-eks-gitops-platform/actions/oidc/customization/sub \
+  --jq '.sub_claim_prefix | ltrimstr("repo:")'
 ```
 
 An account can have only one GitHub OIDC provider. If this command lists
