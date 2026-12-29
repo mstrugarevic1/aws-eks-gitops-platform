@@ -10,6 +10,11 @@ ROOT = Path(__file__).resolve().parents[1]
 COMPONENTS_FILE = ROOT / "gitops/base/components.json"
 REGISTRY_FILE = ROOT / "gitops/environments/environments.json"
 TF_DIR = ROOT / "terraform/stack"
+# Rendered by External Secrets in the cluster, from the keys of the target Secret.
+DATABASE_URL_TEMPLATE = (
+    "postgresql://{{ .DB_USER | urlquery }}:{{ .DB_PASSWORD | urlquery }}"
+    "@{{ .DB_HOST }}:{{ .DB_PORT }}/{{ .DB_NAME }}"
+)
 
 
 def load_json(path):
@@ -243,10 +248,21 @@ def external_secret_manifests(env):
                 "namespace": env["namespaces"]["app"],
             },
             "spec": {
-                "refreshInterval": "1h",
+                # Short, so a rotated database password reaches the pods quickly.
+                "refreshInterval": "1m",
                 "secretStoreRef": {"name": store_name, "kind": "ClusterSecretStore"},
-                "target": {"name": env["exampleApp"]["secretName"], "creationPolicy": "Owner"},
+                "target": {
+                    "name": env["exampleApp"]["secretName"],
+                    "creationPolicy": "Owner",
+                    "template": {"mergePolicy": "Merge", "data": {"DATABASE_URL": DATABASE_URL_TEMPLATE}},
+                },
                 "dataFrom": [{"extract": {"key": env["exampleApp"]["secretManagerPath"]}}],
+                "data": [
+                    {
+                        "secretKey": "DB_PASSWORD",
+                        "remoteRef": {"key": env["exampleApp"]["databaseSecretArn"], "property": "password"},
+                    }
+                ],
             },
         },
     ]
@@ -341,6 +357,7 @@ def apply_outputs(env, outputs):
     env["aws"]["roles"]["grafanaCloudWatch"] = outputs["grafana_arn"]
     env["exampleApp"]["image"]["repository"] = outputs["ecr_url"]
     env["exampleApp"]["secretManagerPath"] = outputs["secret_path"]
+    env["exampleApp"]["databaseSecretArn"] = outputs["db_secret_arn"]
     return env
 
 
@@ -355,6 +372,7 @@ def configure_values(env_name):
         "grafana_arn": terraform_output("grafana_cloudwatch_role_arn"),
         "ecr_url": terraform_output("ecr_repository_url"),
         "secret_path": terraform_output("app_secret_name"),
+        "db_secret_arn": terraform_output("rds_master_secret_arn"),
         "region": terraform_output("aws_region"),
     }
     write_env_config(env_name, apply_outputs(env, outputs))
@@ -414,6 +432,7 @@ def validate(env_name):
         "exampleApp.valuesFile",
         "exampleApp.secretName",
         "exampleApp.secretManagerPath",
+        "exampleApp.databaseSecretArn",
         "exampleApp.image.repository",
         "exampleApp.image.tag",
     ]

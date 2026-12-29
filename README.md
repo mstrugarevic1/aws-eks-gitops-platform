@@ -35,6 +35,7 @@ resources, GitOps environment config, and rendered ArgoCD Applications.
 - Cluster Autoscaler
 - External Secrets Operator
 - metrics-server
+- Reloader
 - Grafana, VictoriaMetrics, Loki, and Grafana Alloy
 - sample application
 

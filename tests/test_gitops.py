@@ -136,6 +136,13 @@ class SecretTest(unittest.TestCase):
             env["exampleApp"]["secretManagerPath"],
         )
 
+    def test_database_password_comes_from_the_rds_secret(self):
+        env = env_fixture()
+        external_secret = next(m for m in gitops.external_secret_manifests(env) if m["kind"] == "ExternalSecret")
+        password = external_secret["spec"]["data"][0]
+        self.assertEqual(password["secretKey"], "DB_PASSWORD")
+        self.assertEqual(password["remoteRef"]["key"], env["exampleApp"]["databaseSecretArn"])
+
     def test_secrets_manager_path_is_project_and_environment_scoped(self):
         for name in gitops.registered_envs():
             path = gitops.env_config(name)["exampleApp"]["secretManagerPath"]
@@ -166,6 +173,7 @@ class ConfigureValuesTest(unittest.TestCase):
             "grafana_arn": "arn:aws:iam::123456789012:role/grafana",
             "ecr_url": "123456789012.dkr.ecr.us-east-1.amazonaws.com/my-platform-dev/example-app",
             "secret_path": "my-platform/dev/example-app",
+            "db_secret_arn": "arn:aws:secretsmanager:us-east-1:123456789012:secret:rds!db-abc",
             "region": "us-east-1",
         }
 
@@ -176,6 +184,7 @@ class ConfigureValuesTest(unittest.TestCase):
         self.assertEqual(updated["aws"]["roles"]["externalSecrets"], outputs["eso_arn"])
         self.assertEqual(updated["exampleApp"]["image"]["repository"], outputs["ecr_url"])
         self.assertEqual(updated["exampleApp"]["secretManagerPath"], outputs["secret_path"])
+        self.assertEqual(updated["exampleApp"]["databaseSecretArn"], outputs["db_secret_arn"])
 
 
 class UnresolvedTest(unittest.TestCase):

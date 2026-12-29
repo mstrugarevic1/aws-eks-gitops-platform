@@ -27,6 +27,7 @@
     "awsLoadBalancerController": true,
     "clusterAutoscaler": true,
     "externalSecrets": true,
+    "reloader": true,
     "observability": true
   },
   "apps": {
@@ -39,7 +40,8 @@
       "tag": "0.1.0"
     },
     "secretName": "example-app",
-    "secretManagerPath": "my-platform/production/example-app"
+    "secretManagerPath": "my-platform/production/example-app",
+    "databaseSecretArn": "arn:aws:secretsmanager:us-east-1:AWS_ACCOUNT_ID:secret:REPLACE_ME"
   },
   "syncPolicy": {
     "automated": {

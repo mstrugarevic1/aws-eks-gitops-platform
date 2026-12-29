@@ -78,6 +78,19 @@
       "source": { "path": "manifests/external-secrets" }
     },
     {
+      "name": "reloader",
+      "enabledKey": "addons.reloader",
+      "wave": -5,
+      "namespaceKey": "app",
+      "createNamespace": true,
+      "valueFiles": ["gitops/addons/reloader-values.yaml"],
+      "source": {
+        "chart": "reloader",
+        "repoURL": "https://stakater.github.io/stakater-charts",
+        "targetRevision": "2.2.21"
+      }
+    },
+    {
       "name": "observability-vm-stack",
       "enabledKey": "addons.observability",
       "wave": 10,
