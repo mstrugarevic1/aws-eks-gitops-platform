@@ -11,6 +11,7 @@ directory can then be passed to kubeconform.
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import gitops
@@ -30,11 +31,17 @@ def pull(source, charts_dir):
             chart = [source["chart"], "--repo", source["repoURL"]]
         else:
             chart = [f"oci://{source['repoURL']}/{source['chart']}"]
-        subprocess.run(
+        command = (
             ["helm", "pull", *chart]
-            + ["--version", source["targetRevision"], "--untar", "--untardir", str(target)],
-            check=True,
+            + ["--version", source["targetRevision"], "--untar", "--untardir", str(target)]
         )
+        # Public registries limit requests per IP, and CI runners share theirs.
+        for delay in (5, 20, 45):
+            if subprocess.run(command).returncode == 0:
+                break
+            time.sleep(delay)
+        else:
+            subprocess.run(command, check=True)
     return target / source["chart"]
 
 
