@@ -418,8 +418,10 @@ def addon_values(env):
         },
         "external-secrets-values.yaml": {
             "installCRDs": True,
+            # The IAM role and the ClusterSecretStore use this exact name.
             "serviceAccount": {
-                "annotations": {"eks.amazonaws.com/role-arn": roles["externalSecrets"]}
+                "name": "external-secrets",
+                "annotations": {"eks.amazonaws.com/role-arn": roles["externalSecrets"]},
             },
         },
         "vm-stack-values.yaml": vm_stack,

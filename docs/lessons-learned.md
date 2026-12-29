@@ -1,0 +1,42 @@
+# Lessons Learned
+
+Problems found during the first deployment to `dev`, with the cause and the fix.
+
+## The Account Already Had A GitHub OIDC Provider
+
+- Problem: foundation would fail, because an AWS account can have only one provider
+  for GitHub and another project had already created it.
+- Fix: `create_github_oidc_provider=false` makes foundation read the existing one.
+  Importing it would be wrong: destroy would then remove it for the other project.
+
+## Deployment Does Not Work As The Root User
+
+- Problem: Terraform assumes `platform-terraform-deploy`, and AWS does not allow the
+  root user to assume roles.
+- Fix: run the deployment as an IAM admin user or role.
+
+## GitHub Actions Could Not Assume The AWS Role
+
+- Problem: `Not authorized to perform sts:AssumeRoleWithWebIdentity`. GitHub sent the
+  repository as `owner@id/name@id`, and the role trusted `owner/name`.
+- Fix: `github_repo` in foundation uses the value from the OIDC subject.
+
+## Chart Downloads Failed In CI
+
+- Problem: `public.ecr.aws` answered `429 Data limit exceeded`. The limit is per IP
+  address, and GitHub runners share theirs.
+- Fix: CI caches the charts until `components.json` changes.
+
+## Tests Rejected A Configured Environment
+
+- Problem: the tests required placeholders in every `environment.json`, but ArgoCD
+  needs the real values in Git.
+- Fix: an environment with placeholders must fail validation, and a configured one must
+  pass.
+
+## External Secrets Could Not Sign In To AWS
+
+- Problem: `ServiceAccount "external-secrets" not found`. The chart named it after the
+  Helm release, `dev-external-secrets`. The IAM role and the `ClusterSecretStore`
+  expect `external-secrets`.
+- Fix: the name is set in the chart values, and a test compares it with the store.
