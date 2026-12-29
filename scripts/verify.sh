@@ -18,7 +18,7 @@ tf_dir="terraform/stack"
 export TF_DATA_DIR="${TF_DATA_DIR:-.terraform/${env}}"
 env_json="gitops/environments/${env}/environment.json"
 
-for tool in aws kubectl jq; do
+for tool in aws kubectl jq python3; do
   command -v "$tool" >/dev/null || {
     echo "${tool} is required" >&2
     exit 1
@@ -38,7 +38,13 @@ fail() {
   failures=$((failures + 1))
 }
 
-json_get() { jq -er --arg path "$1" 'getpath($path / ".")' "$env_json"; }
+json_get() { python3 -c '
+import json, sys
+value = json.load(open(sys.argv[1]))
+for key in sys.argv[2].split("."):
+    value = value[key]
+print(value)
+' "$env_json" "$1"; }
 
 argocd_ns="$(json_get argocdNamespace)"
 app_ns="$(json_get namespaces.app)"
@@ -70,7 +76,7 @@ echo "== Cluster =="
 if context="$(kubectl config current-context 2>/dev/null)"; then
   case "$context" in
     *"$cluster_name"*) pass "kubectl context: ${context}" ;;
-    *) fail "kubectl context ${context} does not look like ${cluster_name}; run make kubeconfig" ;;
+    *) fail "kubectl context ${context} does not look like ${cluster_name}; run make kubeconfig ENV=${env}" ;;
   esac
 else
   fail "no current kubectl context"
@@ -99,7 +105,7 @@ root_app="${env}-root"
 if kubectl -n "$argocd_ns" get application "$root_app" >/dev/null 2>&1; then
   pass "root Application ${root_app} exists"
 else
-  fail "root Application ${root_app} missing; run make apply-argocd-apps"
+  fail "root Application ${root_app} missing; run make apply-argocd-apps ENV=${env}"
 fi
 
 if apps="$(kubectl -n "$argocd_ns" get applications -o json 2>/dev/null)"; then

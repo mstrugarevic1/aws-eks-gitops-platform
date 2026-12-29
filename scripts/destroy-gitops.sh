@@ -23,14 +23,20 @@ env_json="gitops/environments/${env}/environment.json"
   exit 1
 }
 
-for tool in kubectl jq; do
+for tool in kubectl jq python3; do
   command -v "$tool" >/dev/null || {
     echo "${tool} is required" >&2
     exit 1
   }
 done
 
-json_get() { jq -er --arg path "$1" 'getpath($path / ".")' "$env_json"; }
+json_get() { python3 -c '
+import json, sys
+value = json.load(open(sys.argv[1]))
+for key in sys.argv[2].split("."):
+    value = value[key]
+print(value)
+' "$env_json" "$1"; }
 
 "$(dirname "$0")/check-context.sh" "$env"
 
@@ -155,7 +161,7 @@ done
 
 echo
 if [ "$leftovers" -ne 0 ]; then
-  echo "Resources remain. Review the warnings above before running: make destroy"
+  echo "Resources remain. Review the warnings above before running: make destroy ENV=${env}"
   exit 1
 fi
-echo "ArgoCD-managed resources are gone. Next: make destroy"
+echo "ArgoCD-managed resources are gone. Next: make destroy ENV=${env}"

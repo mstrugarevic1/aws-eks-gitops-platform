@@ -3,7 +3,7 @@
 #
 # The image, the host and the certificate are NOT set here. They come from
 # gitops/environments/dev/environment.json (exampleApp), written by
-# `make configure-gitops-values` and `make set-image-tag TAG=...`.
+# `make configure-gitops-values ENV=dev` and `make set-image-tag ENV=dev TAG=...`.
 
 config:
   appEnv: "dev"

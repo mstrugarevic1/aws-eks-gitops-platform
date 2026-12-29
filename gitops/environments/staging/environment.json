@@ -1,0 +1,82 @@
+{
+  "name": "staging",
+  "repoURL": "https://github.com/mstrugarevic1/aws-eks-gitops-platform.git",
+  "targetRevision": "main",
+  "destinationServer": "https://kubernetes.default.svc",
+  "argocdNamespace": "argocd",
+  "aws": {
+    "accountId": "AWS_ACCOUNT_ID",
+    "region": "us-east-1",
+    "clusterName": "my-platform-staging",
+    "vpcId": "VPC_ID",
+    "publicSubnetCidrs": [
+      "10.20.1.0/24",
+      "10.20.2.0/24"
+    ],
+    "databaseSubnetCidrs": [
+      "10.20.21.0/24",
+      "10.20.22.0/24"
+    ],
+    "nodeRoleName": "my-platform-staging-eks-node",
+    "roles": {
+      "awsLoadBalancerController": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-alb-controller",
+      "karpenter": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-karpenter",
+      "externalDns": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-external-dns",
+      "externalSecrets": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-external-secrets",
+      "grafanaCloudWatch": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-grafana-cloudwatch",
+      "alertmanager": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-alertmanager"
+    }
+  },
+  "namespaces": {
+    "system": "kube-system",
+    "externalSecrets": "external-secrets",
+    "observability": "observability",
+    "app": "example-app"
+  },
+  "addons": {
+    "metricsServer": true,
+    "awsLoadBalancerController": true,
+    "karpenter": true,
+    "externalSecrets": true,
+    "externalDns": true,
+    "reloader": true,
+    "observability": true
+  },
+  "apps": {
+    "exampleApp": true
+  },
+  "exampleApp": {
+    "valuesFile": "values-staging.yaml",
+    "host": "app.staging.this-is-where-you-should.click",
+    "certificateArn": "arn:aws:acm:us-east-1:AWS_ACCOUNT_ID:certificate/CERTIFICATE_ID",
+    "image": {
+      "repository": "ECR_REPOSITORY_URL",
+      "tag": "0.1.0"
+    },
+    "secretName": "example-app",
+    "secretManagerPath": "my-platform/staging/example-app",
+    "databaseSecretArn": "arn:aws:secretsmanager:us-east-1:AWS_ACCOUNT_ID:secret:REPLACE_ME"
+  },
+  "dns": {
+    "zoneName": "this-is-where-you-should.click",
+    "zoneId": "HOSTED_ZONE_ID"
+  },
+  "alerts": {
+    "email": false,
+    "snsTopicArn": "arn:aws:sns:us-east-1:AWS_ACCOUNT_ID:my-platform-staging-alerts"
+  },
+  "syncPolicy": {
+    "automated": {
+      "prune": true,
+      "selfHeal": true
+    },
+    "retry": {
+      "limit": 5,
+      "backoff": {
+        "duration": "10s",
+        "factor": 2,
+        "maxDuration": "3m"
+      }
+    }
+  }
+}

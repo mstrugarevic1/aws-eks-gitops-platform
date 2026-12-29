@@ -28,8 +28,18 @@ database_subnet_cidrs = [
 # per_az = one NAT gateway per AZ (higher availability, one hourly charge each)
 nat_gateway_strategy = "single"
 
-# Addresses that can reach the EKS API. Use your own public IP.
-eks_public_access_cidrs = ["203.0.113.10/32"]
+# Keep the EKS API private. Operators reach it through AWS Client VPN.
+eks_endpoint_public_access = false
+eks_public_access_cidrs    = []
+
+client_vpn = {
+  enabled                    = true
+  client_cidr_block          = "10.255.0.0/22"
+  server_certificate_arn     = "arn:aws:acm:us-east-1:111111111111:certificate/server-certificate-id"
+  root_certificate_chain_arn = "arn:aws:acm:us-east-1:111111111111:certificate/client-root-certificate-id"
+  split_tunnel               = true
+  dns_servers                = []
+}
 
 # IAM roles that may use kubectl. The deployment role always has access.
 cluster_admin_role_arns  = []
@@ -47,7 +57,8 @@ rds_backup_retention_days = 3
 rds_username              = "app"
 rds_db_name               = "app"
 
-# Cheap and easy to tear down. Change these before storing anything you care about.
+# Disposable dev defaults: cheap and easy to tear down. Use the staging or
+# production example values before storing anything you care about.
 rds_multi_az            = false
 rds_deletion_protection = false
 rds_skip_final_snapshot = true

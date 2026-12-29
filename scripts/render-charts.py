@@ -3,7 +3,7 @@
 
 Usage: scripts/render-charts.py <output-dir>
 
-Uses the pinned chart versions and the committed values of the dev environment.
+Uses the pinned chart versions and the committed values of every environment.
 Needs helm, PyYAML and network access to the chart repositories. The output
 directory can then be passed to kubeconform.
 """
@@ -93,16 +93,17 @@ def main():
     manifests.mkdir(parents=True, exist_ok=True)
 
     errors = []
-    env = gitops.env_config("dev")
-    for component in gitops.components():
-        if not gitops.nested_get(env, component["enabledKey"]) or not is_chart(env, component):
-            continue
-        app = gitops.app_name(env, component)
-        text = render(env, component, output / "charts")
-        (manifests / f"{app}.yaml").write_text(text)
-        objects = [item for item in yaml.safe_load_all(text) if item]
-        errors += [f"{app}: {p}" for p in problems(objects, component.get("serverSideApply", False))]
-        print(f"rendered {app}: {len(objects)} objects")
+    for env_name in gitops.registered_envs():
+        env = gitops.env_config(env_name)
+        for component in gitops.components():
+            if not gitops.nested_get(env, component["enabledKey"]) or not is_chart(env, component):
+                continue
+            app = gitops.app_name(env, component)
+            text = render(env, component, output / "charts")
+            (manifests / f"{app}.yaml").write_text(text)
+            objects = [item for item in yaml.safe_load_all(text) if item]
+            errors += [f"{app}: {p}" for p in problems(objects, component.get("serverSideApply", False))]
+            print(f"rendered {app}: {len(objects)} objects")
 
     if errors:
         raise SystemExit("\n".join(errors))

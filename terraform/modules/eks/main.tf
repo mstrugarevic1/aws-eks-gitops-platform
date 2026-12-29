@@ -11,7 +11,7 @@ resource "aws_ecr_repository" "app" {
   }
 }
 
-# Created empty. `make configure-app-secret` fills it, so
+# Created empty. `make configure-app-secret ENV=<env>` fills it, so
 # no credential ever reaches Terraform state.
 resource "aws_secretsmanager_secret" "app" {
   name = var.app_secret_name
@@ -43,13 +43,6 @@ resource "aws_iam_role_policy_attachment" "cluster" {
   role       = aws_iam_role.cluster.name
 }
 
-# EKS writes its logs to this name. Without the resource EKS creates the group
-# itself, and it stays after destroy with logs that never expire.
-resource "aws_cloudwatch_log_group" "cluster" {
-  name              = "/aws/eks/${var.name}/cluster"
-  retention_in_days = 30
-}
-
 resource "aws_eks_cluster" "this" {
   name     = var.name
   role_arn = aws_iam_role.cluster.arn
@@ -67,14 +60,11 @@ resource "aws_eks_cluster" "this" {
   vpc_config {
     subnet_ids              = var.private_subnet_ids
     endpoint_private_access = true
-    endpoint_public_access  = true
+    endpoint_public_access  = var.endpoint_public_access
     public_access_cidrs     = var.public_access_cidrs
   }
 
-  depends_on = [
-    aws_iam_role_policy_attachment.cluster,
-    aws_cloudwatch_log_group.cluster,
-  ]
+  depends_on = [aws_iam_role_policy_attachment.cluster]
 }
 
 locals {

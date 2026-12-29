@@ -15,7 +15,7 @@ env="$1"
 export TF_DATA_DIR="${TF_DATA_DIR:-.terraform/${env}}"
 
 if ! cluster="$(terraform -chdir=terraform/stack output -raw eks_cluster_name 2>/dev/null)" || [ -z "$cluster" ]; then
-  echo "Terraform output 'eks_cluster_name' is not available. Run 'make init' first." >&2
+  echo "Terraform output 'eks_cluster_name' is not available. Run 'make init ENV=${env}' first." >&2
   exit 1
 fi
 
@@ -24,7 +24,7 @@ context="$(kubectl config current-context 2>/dev/null || true)"
 case "$context" in
   "$cluster" | */"$cluster") ;;
   *)
-    echo "kubectl context '${context:-none}' is not cluster ${cluster}. Run 'make kubeconfig' first." >&2
+    echo "kubectl context '${context:-none}' is not cluster ${cluster}. Run 'make kubeconfig ENV=${env}' first." >&2
     exit 1
     ;;
 esac

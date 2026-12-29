@@ -1,4 +1,4 @@
-# Fixed name so the Service is always "loki". Alloy and the Grafana
+# Fixed name so the Service is "loki" in every environment. Alloy and the Grafana
 # datasource use loki.observability.svc.cluster.local.
 fullnameOverride: loki
 

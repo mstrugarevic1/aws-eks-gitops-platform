@@ -4,21 +4,19 @@ quiet: true
 compact: true
 
 skip-check:
-  # Every security group and rule has a description: the inline RDS ingress
-  # rules have none.
+  # Every security group and rule has a description: the inline RDS ingress and
+  # Client VPN egress rules have none.
   - CKV_AWS_23
   # SNS topic data is encrypted: the alerts topic has no KMS key; it carries only
-  # CloudWatch alarm and Alertmanager notifications.
+  # CloudWatch alarm notifications.
   - CKV_AWS_26
   # EKS control plane logging is enabled for all log types: only api, audit and
   # authenticator are enabled, not controllerManager and scheduler.
   - CKV_AWS_37
-  # EKS public endpoint is not accessible to 0.0.0.0/0: the CIDRs come from
-  # eks_public_access_cidrs, which rejects 0.0.0.0/0 and an empty list.
+  # EKS public endpoint is not accessible to 0.0.0.0/0: the CIDRs come from a
+  # variable; the EKS module rejects 0.0.0.0/0 and the endpoint is private by
+  # default.
   - CKV_AWS_38
-  # EKS public endpoint is disabled: it is public on purpose, but only for the
-  # addresses in eks_public_access_cidrs.
-  - CKV_AWS_39
   # EKS secrets encryption is enabled: the cluster has no encryption_config with
   # a customer-managed KMS key.
   - CKV_AWS_58
@@ -33,18 +31,12 @@ skip-check:
   # Secrets Manager secret uses a KMS CMK: the application secret uses the
   # AWS-managed key.
   - CKV_AWS_149
-  # CloudWatch log groups are encrypted with KMS: the EKS log group uses the
-  # default CloudWatch encryption.
-  - CKV_AWS_158
   # RDS IAM authentication is enabled: the application logs in with a password
   # from Secrets Manager.
   - CKV_AWS_161
   # RDS gets minor upgrades automatically: auto_minor_version_upgrade is not set
   # in the code; the provider default is true.
   - CKV_AWS_226
-  # CloudWatch log groups keep logs for a year: the EKS log group keeps them for
-  # 30 days to limit cost.
-  - CKV_AWS_338
   # RDS Performance Insights is enabled: not enabled in the RDS module.
   - CKV_AWS_353
   # RDS Performance Insights is encrypted with a KMS CMK: Performance Insights is
