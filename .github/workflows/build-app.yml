@@ -1,57 +1,107 @@
 name: Build app image
 
-# Manual only. The image tag is an input because ECR repositories are created
-# with immutable tags: the same tag cannot be pushed twice.
+# A merge to main that changes app/ builds one image and deploys it to dev.
+# Staging and production get the same image through promote-app.yml.
 on:
+  push:
+    branches: ["main"]
+    paths: ["app/**"]
   workflow_dispatch:
-    inputs:
-      environment:
-        description: "Environment whose ECR repository receives the image"
-        required: true
-        default: dev
-        type: choice
-        options:
-          - dev
-          - staging
-          - production
-      tag:
-        description: "Image tag, for example 0.1.1"
-        required: true
 
 permissions:
   contents: read
 
+concurrency:
+  group: build-app
+  cancel-in-progress: false
+
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}
+    environment: dev
     permissions:
       contents: read
       # Only this job needs a token to assume the AWS role.
       id-token: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      pushed: ${{ steps.push.outputs.pushed }}
     steps:
       - uses: actions/checkout@v4
 
-      # Role created by terraform/foundation. Its ARN is a repository variable,
-      # not a secret: it is not a credential on its own.
+      # ECR tags are immutable, so every commit gets its own tag. The prefix
+      # keeps Helm from reading an all-digit SHA as a number.
+      - name: Choose the image tag
+        id: tag
+        run: echo "tag=sha-$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: docker build --platform linux/amd64 -t example-app:ci app
+
+      # Same restrictions as in the Helm chart: read-only root, no capabilities.
+      - name: Test the image
+        run: |
+          docker run -d --name app --read-only --cap-drop ALL -p 8000:8000 example-app:ci
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8000/healthz
+          curl -fsS http://localhost:8000/readyz
+          curl -fsS http://localhost:8000/metrics | grep -q '^example_app_up'
+
+      # Without the AWS role the workflow stops here and stays green.
+      - name: AWS is not set up
+        if: vars.AWS_ECR_PUSH_ROLE_ARN == ''
+        run: echo "AWS_ECR_PUSH_ROLE_ARN is not set in the dev environment. Nothing was pushed." >> "$GITHUB_STEP_SUMMARY"
+
+      # Role created by terraform/foundation. Its ARN is a variable, not a
+      # secret: it is not a credential on its own.
       - uses: aws-actions/configure-aws-credentials@v6
+        if: vars.AWS_ECR_PUSH_ROLE_ARN != ''
         with:
           role-to-assume: ${{ vars.AWS_ECR_PUSH_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
       - uses: aws-actions/amazon-ecr-login@v2
+        if: vars.AWS_ECR_PUSH_ROLE_ARN != ''
         id: ecr
 
-      - name: Build and push
+      - name: Push
+        if: vars.AWS_ECR_PUSH_ROLE_ARN != ''
+        id: push
         env:
-          REGISTRY: ${{ steps.ecr.outputs.registry }}
-          REPOSITORY: ${{ vars.ECR_REPOSITORY_NAME }}
-          TAG: ${{ inputs.tag }}
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY_NAME }}:${{ steps.tag.outputs.tag }}
         run: |
-          docker build --platform linux/amd64 -t "${REGISTRY}/${REPOSITORY}:${TAG}" app
-          docker push "${REGISTRY}/${REPOSITORY}:${TAG}"
+          # A rerun for the same commit finds the tag already there.
+          if docker manifest inspect "$IMAGE" >/dev/null 2>&1; then
+            echo "$IMAGE already exists"
+          else
+            docker tag example-app:ci "$IMAGE"
+            docker push "$IMAGE"
+          fi
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Next step
+  deploy-dev:
+    needs: build
+    if: needs.build.outputs.pushed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      # ArgoCD picks the commit up. A push with GITHUB_TOKEN starts no workflow.
+      - name: Update the dev tag in Git
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
         run: |
-          echo "Point the environment at the new image, then commit and push:"
-          echo "  make set-image-tag ENV=${{ inputs.environment }} TAG=${{ inputs.tag }}"
+          make set-image-tag ENV=dev TAG="$TAG"
+          if git diff --quiet -- gitops; then
+            echo "dev already uses $TAG"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Deploy example-app $TAG to dev" -- gitops
+          git pull --rebase origin main
+          git push origin HEAD:main

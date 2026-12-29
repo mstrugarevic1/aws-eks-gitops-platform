@@ -1,5 +1,5 @@
 # One-time trust anchor for application CI. Apply this locally with admin
-# credentials; GitHub Actions uses the role only to push app images.
+# credentials; GitHub Actions uses the role only to push and copy app images.
 
 data "tls_certificate" "github" {
   url = "https://token.actions.githubusercontent.com"
@@ -55,12 +55,15 @@ data "aws_iam_policy_document" "ecr_push" {
   }
 
   statement {
-    sid = "PushToProjectRepository"
+    # Pull is needed to copy an image to the next environment.
+    sid = "PushAndPullProjectRepository"
     actions = [
       "ecr:BatchCheckLayerAvailability",
+      "ecr:BatchGetImage",
       "ecr:CompleteLayerUpload",
       "ecr:DescribeImages",
       "ecr:DescribeRepositories",
+      "ecr:GetDownloadUrlForLayer",
       "ecr:InitiateLayerUpload",
       "ecr:PutImage",
       "ecr:UploadLayerPart",
