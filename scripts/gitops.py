@@ -277,6 +277,50 @@ def external_secret_manifests(env):
     ]
 
 
+def karpenter_manifests(env):
+    discovery = [{"tags": {"karpenter.sh/discovery": env["aws"]["clusterName"]}}]
+    return [
+        {
+            "apiVersion": "karpenter.k8s.aws/v1",
+            "kind": "EC2NodeClass",
+            "metadata": {"name": "default"},
+            "spec": {
+                "role": env["aws"]["nodeRoleName"],
+                # Pinned: with @latest every new AMI release replaces the nodes.
+                "amiSelectorTerms": [{"alias": "al2023@v20261216"}],
+                "subnetSelectorTerms": discovery,
+                "securityGroupSelectorTerms": discovery,
+            },
+        },
+        {
+            "apiVersion": "karpenter.sh/v1",
+            "kind": "NodePool",
+            "metadata": {"name": "default"},
+            "spec": {
+                "template": {
+                    "spec": {
+                        "requirements": [
+                            {"key": "kubernetes.io/arch", "operator": "In", "values": ["amd64"]},
+                            {"key": "kubernetes.io/os", "operator": "In", "values": ["linux"]},
+                            {"key": "karpenter.sh/capacity-type", "operator": "In", "values": ["on-demand"]},
+                            {"key": "karpenter.k8s.aws/instance-category", "operator": "In", "values": ["c", "m", "r"]},
+                            {"key": "karpenter.k8s.aws/instance-generation", "operator": "Gt", "values": ["2"]},
+                        ],
+                        "nodeClassRef": {"group": "karpenter.k8s.aws", "kind": "EC2NodeClass", "name": "default"},
+                        "expireAfter": "720h",
+                    }
+                },
+                # Total vCPU of all nodes Karpenter may run, so a mistake has a cost limit.
+                "limits": {"cpu": "32"},
+                "disruption": {
+                    "consolidationPolicy": "WhenEmptyOrUnderutilized",
+                    "consolidateAfter": "1m",
+                },
+            },
+        },
+    ]
+
+
 def alertmanager_values(env):
     """Send warning and critical alerts to the SNS topic, which emails them."""
     return {
@@ -337,16 +381,20 @@ def addon_values(env):
                 },
             },
         },
-        "cluster-autoscaler-values.yaml": {
-            "autoDiscovery": {"clusterName": env["aws"]["clusterName"]},
-            "awsRegion": env["aws"]["region"],
-            "rbac": {
-                "serviceAccount": {
-                    "create": True,
-                    "name": "cluster-autoscaler",
-                    "annotations": {
-                        "eks.amazonaws.com/role-arn": roles["clusterAutoscaler"]
-                    },
+        "karpenter-values.yaml": {
+            "serviceAccount": {
+                "name": "karpenter",
+                "annotations": {"eks.amazonaws.com/role-arn": roles["karpenter"]},
+            },
+            "settings": {
+                "clusterName": env["aws"]["clusterName"],
+                # Terraform names the queue after the cluster.
+                "interruptionQueue": env["aws"]["clusterName"],
+            },
+            "controller": {
+                "resources": {
+                    "requests": {"cpu": "250m", "memory": "512Mi"},
+                    "limits": {"memory": "1Gi"},
                 }
             },
         },
@@ -377,6 +425,8 @@ def render(env_name):
             env_dir(env_name) / "manifests/external-secrets/external-secrets.yaml",
             external_secret_manifests(env),
         )
+    if env["addons"]["karpenter"]:
+        write_yaml(env_dir(env_name) / "manifests/karpenter/karpenter.yaml", karpenter_manifests(env))
 
 
 def write_env_config(env_name, env):
@@ -399,7 +449,8 @@ def apply_outputs(env, outputs):
     env["aws"]["publicSubnetCidrs"] = outputs["public_cidrs"].split(",")
     env["aws"]["databaseSubnetCidrs"] = outputs["database_cidrs"].split(",")
     env["aws"]["roles"]["awsLoadBalancerController"] = outputs["alb_arn"]
-    env["aws"]["roles"]["clusterAutoscaler"] = outputs["ca_arn"]
+    env["aws"]["roles"]["karpenter"] = outputs["karpenter_arn"]
+    env["aws"]["nodeRoleName"] = outputs["node_role"]
     env["aws"]["roles"]["externalSecrets"] = outputs["eso_arn"]
     env["aws"]["roles"]["grafanaCloudWatch"] = outputs["grafana_arn"]
     env["aws"]["roles"]["alertmanager"] = outputs["alertmanager_arn"]
@@ -418,7 +469,8 @@ def configure_values(env_name):
         "public_cidrs": terraform_output("public_subnet_cidrs"),
         "database_cidrs": terraform_output("database_subnet_cidrs"),
         "alb_arn": terraform_output("alb_controller_role_arn"),
-        "ca_arn": terraform_output("cluster_autoscaler_role_arn"),
+        "karpenter_arn": terraform_output("karpenter_role_arn"),
+        "node_role": terraform_output("node_role_name"),
         "eso_arn": terraform_output("eso_role_arn"),
         "grafana_arn": terraform_output("grafana_cloudwatch_role_arn"),
         "alertmanager_arn": terraform_output("alertmanager_role_arn"),
@@ -493,7 +545,8 @@ def validate(env_name):
         "aws.publicSubnetCidrs",
         "aws.databaseSubnetCidrs",
         "aws.roles.awsLoadBalancerController",
-        "aws.roles.clusterAutoscaler",
+        "aws.roles.karpenter",
+        "aws.nodeRoleName",
         "aws.roles.externalSecrets",
         "aws.roles.grafanaCloudWatch",
         "aws.roles.alertmanager",

@@ -17,9 +17,10 @@
       "10.10.21.0/24",
       "10.10.22.0/24"
     ],
+    "nodeRoleName": "my-platform-dev-eks-node",
     "roles": {
       "awsLoadBalancerController": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-dev-alb-controller",
-      "clusterAutoscaler": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-dev-cluster-autoscaler",
+      "karpenter": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-dev-karpenter",
       "externalSecrets": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-dev-external-secrets",
       "grafanaCloudWatch": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-dev-grafana-cloudwatch",
       "alertmanager": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-dev-alertmanager"
@@ -34,7 +35,7 @@
   "addons": {
     "metricsServer": true,
     "awsLoadBalancerController": true,
-    "clusterAutoscaler": true,
+    "karpenter": true,
     "externalSecrets": true,
     "reloader": true,
     "observability": true

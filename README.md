@@ -32,7 +32,7 @@ resources, GitOps environment config, and rendered ArgoCD Applications.
 ### ArgoCD
 
 - AWS Load Balancer Controller
-- Cluster Autoscaler
+- Karpenter
 - External Secrets Operator
 - metrics-server
 - Reloader

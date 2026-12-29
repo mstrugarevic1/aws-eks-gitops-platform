@@ -25,8 +25,13 @@ MAX_CLIENT_SIDE_APPLY_BYTES = 262144
 def pull(source, charts_dir):
     target = charts_dir / f"{source['chart']}-{source['targetRevision']}"
     if not target.is_dir():
+        # ArgoCD writes OCI registries without a scheme.
+        if source["repoURL"].startswith("https://"):
+            chart = [source["chart"], "--repo", source["repoURL"]]
+        else:
+            chart = [f"oci://{source['repoURL']}/{source['chart']}"]
         subprocess.run(
-            ["helm", "pull", source["chart"], "--repo", source["repoURL"]]
+            ["helm", "pull", *chart]
             + ["--version", source["targetRevision"], "--untar", "--untardir", str(target)],
             check=True,
         )

@@ -4,8 +4,9 @@
 # The AWS Load Balancer Controller creates ALBs and target groups outside
 # Terraform's state. If Terraform destroys the VPC while they still exist, the
 # destroy fails on dependency violations and leaves orphaned AWS resources
-# behind. Deleting the root Application first lets the controllers clean up
-# their own cloud resources.
+# behind. The same is true for EC2 instances that Karpenter creates. So the
+# Applications are deleted in reverse sync-wave order, and each wave must be gone
+# before the next one: workloads first, then their controllers, Karpenter last.
 #
 # Usage: scripts/destroy-gitops.sh <env>
 set -euo pipefail
@@ -47,6 +48,8 @@ root_app="${env}-root"
 # How long to wait for controllers to finish. ALB deletion is the slow part.
 timeout="${DESTROY_TIMEOUT:-600}"
 
+# A check that cannot reach the cluster fails too, so an error never counts as
+# "nothing left".
 wait_for() {
   local label="$1" deadline
   shift
@@ -62,9 +65,26 @@ wait_for() {
   echo "Done: ${label}"
 }
 
-no_child_apps() {
+# Prints "<wave> <name>" for every child Application, highest wave first.
+child_apps() {
+  kubectl -n "$argocd_ns" get applications -o json |
+    jq -r --arg root "$root_app" '[.items[] | select(.metadata.name != $root)
+      | {name: .metadata.name, wave: (.metadata.annotations["argocd.argoproj.io/sync-wave"] // "0" | tonumber)}]
+      | sort_by(-.wave)[] | "\(.wave) \(.name)"'
+}
+
+wave_is_gone() {
   local remaining
-  remaining="$(kubectl -n "$argocd_ns" get applications -o json | jq -r '[.items[].metadata.name] | join(", ")')"
+  remaining="$(child_apps | awk -v wave="$1" '$1 == wave { print $2 }' | paste -sd ' ' -)" || return 1
+  [ -z "$remaining" ] || {
+    echo "  still present: ${remaining}"
+    return 1
+  }
+}
+
+no_karpenter_nodes() {
+  local remaining
+  remaining="$(kubectl get nodeclaims -o json | jq -r '[.items[].metadata.name] | join(", ")')" || return 1
   [ -z "$remaining" ] || {
     echo "  still present: ${remaining}"
     return 1
@@ -73,7 +93,7 @@ no_child_apps() {
 
 no_ingresses() {
   local remaining
-  remaining="$(kubectl get ingress --all-namespaces -o json | jq -r '[.items[] | "\(.metadata.namespace)/\(.metadata.name)"] | join(", ")')"
+  remaining="$(kubectl get ingress --all-namespaces -o json | jq -r '[.items[] | "\(.metadata.namespace)/\(.metadata.name)"] | join(", ")')" || return 1
   [ -z "$remaining" ] || {
     echo "  still present: ${remaining}"
     return 1
@@ -83,7 +103,7 @@ no_ingresses() {
 no_lb_services() {
   local remaining
   remaining="$(kubectl get services --all-namespaces -o json |
-    jq -r '[.items[] | select(.spec.type == "LoadBalancer") | "\(.metadata.namespace)/\(.metadata.name)"] | join(", ")')"
+    jq -r '[.items[] | select(.spec.type == "LoadBalancer") | "\(.metadata.namespace)/\(.metadata.name)"] | join(", ")')" || return 1
   [ -z "$remaining" ] || {
     echo "  still present: ${remaining}"
     return 1
@@ -94,11 +114,28 @@ if ! kubectl -n "$argocd_ns" get application "$root_app" >/dev/null 2>&1; then
   echo "Root Application ${root_app} not found; nothing to delete"
 else
   echo "Deleting root Application ${root_app}"
-  # The resources-finalizer on the Application cascades the delete to children.
-  kubectl -n "$argocd_ns" delete application "$root_app" --wait=false
+  # Without its finalizer the root goes away alone, and no longer recreates the
+  # children that are deleted below.
+  kubectl -n "$argocd_ns" patch application "$root_app" --type merge -p '{"metadata":{"finalizers":null}}'
+  kubectl -n "$argocd_ns" delete application "$root_app"
 fi
 
-wait_for "ArgoCD Applications to be deleted" no_child_apps
+while true; do
+  apps="$(child_apps)"
+  [ -n "$apps" ] || break
+  wave="$(printf '%s\n' "$apps" | awk 'NR == 1 { print $1 }')"
+  names="$(printf '%s\n' "$apps" | awk -v wave="$wave" '$1 == wave { print $2 }')"
+
+  # Without Karpenter nothing removes its EC2 instances.
+  if printf '%s\n' "$names" | grep -qx "${env}-karpenter"; then
+    wait_for "Karpenter nodes to be removed" no_karpenter_nodes
+  fi
+
+  # The resources-finalizer on each Application deletes its resources first.
+  printf '%s\n' "$names" | xargs kubectl -n "$argocd_ns" delete application --wait=false
+  wait_for "Applications of wave ${wave} to be deleted" wave_is_gone "$wave"
+done
+
 wait_for "Ingresses (ALBs) to be deleted" no_ingresses
 wait_for "LoadBalancer Services to be deleted" no_lb_services
 

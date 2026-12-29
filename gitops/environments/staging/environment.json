@@ -17,9 +17,10 @@
       "10.20.21.0/24",
       "10.20.22.0/24"
     ],
+    "nodeRoleName": "my-platform-staging-eks-node",
     "roles": {
       "awsLoadBalancerController": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-alb-controller",
-      "clusterAutoscaler": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-cluster-autoscaler",
+      "karpenter": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-karpenter",
       "externalSecrets": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-external-secrets",
       "grafanaCloudWatch": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-grafana-cloudwatch",
       "alertmanager": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-staging-alertmanager"
@@ -34,7 +35,7 @@
   "addons": {
     "metricsServer": true,
     "awsLoadBalancerController": true,
-    "clusterAutoscaler": true,
+    "karpenter": true,
     "externalSecrets": true,
     "reloader": true,
     "observability": true
