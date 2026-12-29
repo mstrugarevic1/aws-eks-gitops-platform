@@ -5,8 +5,8 @@ variable "aws_region" {
 
 variable "github_repo" {
   type        = string
-  description = "GitHub repository allowed to assume the app CI role, as owner/name."
-  default     = "mstrugarevic1/aws-eks-gitops-platform"
+  description = "GitHub repository allowed to assume the CI roles, as it appears in the OIDC subject: owner/name, or owner@id/name@id when the repository uses immutable subjects."
+  default     = "mstrugarevic1@120426448/aws-eks-gitops-platform@1300547921"
 }
 
 variable "github_branch" {
