@@ -37,3 +37,11 @@ output "ecr_repository_name" {
 output "kubernetes_version" {
   value = aws_eks_cluster.this.version
 }
+
+output "node_role_arn" {
+  value = aws_iam_role.node.arn
+}
+
+output "node_role_name" {
+  value = aws_iam_role.node.name
+}

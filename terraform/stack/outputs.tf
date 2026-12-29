@@ -48,9 +48,14 @@ output "database_subnet_cidrs" {
   value       = join(",", var.database_subnet_cidrs)
 }
 
-output "cluster_autoscaler_role_arn" {
-  description = "Annotate the cluster-autoscaler ServiceAccount with this role ARN."
-  value       = aws_iam_role.cluster_autoscaler.arn
+output "karpenter_role_arn" {
+  description = "Annotate the karpenter ServiceAccount with this role ARN."
+  value       = aws_iam_role.karpenter.arn
+}
+
+output "node_role_name" {
+  description = "IAM role of all nodes. Karpenter gives it to the nodes it creates."
+  value       = module.eks.node_role_name
 }
 
 output "grafana_cloudwatch_role_arn" {

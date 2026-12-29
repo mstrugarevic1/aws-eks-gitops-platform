@@ -42,8 +42,9 @@ skip-check:
   # RDS Performance Insights is encrypted with a KMS CMK: Performance Insights is
   # not enabled, so there is no data to encrypt.
   - CKV_AWS_354
-  # IAM policies do not allow "*" as resource for restrictable actions: the
-  # Cluster Autoscaler write actions use "*", limited by a cluster tag condition.
+  # IAM policies do not allow "*" as resource for restrictable actions:
+  # Karpenter read-only actions use "*", because AWS does not support resource
+  # limits for them.
   - CKV_AWS_356
   # VPC flow logging is enabled: the network module does not create flow logs.
   - CKV2_AWS_11

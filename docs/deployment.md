@@ -204,8 +204,8 @@ cluster_viewer_role_arns = []
 kubernetes_version  = "1.35"
 node_instance_types = ["t3.medium"]
 node_desired_size   = 2
-node_min_size       = 1
-node_max_size       = 4
+node_min_size       = 2
+node_max_size       = 3
 
 rds_instance_class        = "db.t4g.micro"
 rds_allocated_storage     = 20
@@ -246,8 +246,12 @@ client_vpn_connection_logging = {
 }
 ```
 
-Keep the Cluster Autoscaler chart version in `gitops/base/components.json`
-aligned with the Kubernetes minor version, and update `eks_addon_versions` in
+The managed node group is small and fixed. It runs Karpenter and system pods, one
+Karpenter replica per node, so keep at least two nodes. Karpenter adds nodes for
+everything else, up to 32 vCPU in total. The limit and the pinned AMI version are
+in `karpenter_manifests` in `scripts/gitops.py`.
+
+Before a Kubernetes upgrade, check that the Karpenter version supports it, and update `eks_addon_versions` in
 `terraform/stack/variables.tf` together with `kubernetes_version`.
 
 ### Client VPN Certificates
@@ -657,8 +661,18 @@ kubectl get ingress -A
 make destroy ENV=dev
 ```
 
-Wait until ingresses and load balancers are gone before destroying Terraform
-resources.
+`make destroy-gitops` deletes the Applications in reverse order and waits for each
+step. Karpenter nodes are removed before Karpenter itself. If it stops at
+`Karpenter nodes to be removed`, look for a PodDisruptionBudget that blocks the
+drain:
+
+```bash
+kubectl get nodeclaims
+kubectl get pdb -A
+```
+
+Do not continue with `make destroy` before it passes, or EC2 instances and load
+balancers stay behind.
 
 If `make destroy-gitops` stops because PVCs remain, delete them before
 `make destroy`. Warning: this permanently deletes the stored logs and metrics.
@@ -696,6 +710,9 @@ Useful post-destroy checks:
 aws elbv2 describe-load-balancers
 aws rds describe-db-instances
 aws eks list-clusters
+aws ec2 describe-instances \
+  --filters Name=tag-key,Values=karpenter.sh/nodepool \
+  --query 'Reservations[].Instances[].[InstanceId,State.Name]'
 aws ec2 describe-volumes \
   --filters Name=tag:ebs.csi.aws.com/cluster,Values=true \
   --query 'Volumes[].[VolumeId,State,Size]'

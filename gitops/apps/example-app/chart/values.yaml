@@ -54,7 +54,7 @@ autoscaling:
   targetCPUUtilizationPercentage: 70
 
 # Keep at most one pod down during voluntary disruptions (node drains, upgrades,
-# autoscaler consolidation). maxUnavailable pairs better with the HPA than a
+# Karpenter consolidation). maxUnavailable pairs better with the HPA than a
 # fixed minAvailable, which can block scale-down.
 podDisruptionBudget:
   enabled: true

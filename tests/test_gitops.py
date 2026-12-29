@@ -118,6 +118,12 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(parameters["image.repository"], env["exampleApp"]["image"]["repository"])
         self.assertEqual(parameters["image.tag"], env["exampleApp"]["image"]["tag"])
 
+    def test_karpenter_nodes_come_after_karpenter_and_before_the_rest(self):
+        waves = {c["name"]: c["wave"] for c in gitops.components()}
+        others = [w for name, w in waves.items() if not name.startswith("karpenter")]
+        self.assertLess(waves["karpenter"], waves["karpenter-nodes"])
+        self.assertLess(waves["karpenter-nodes"], min(others))
+
     def test_lists_become_helm_list_parameters(self):
         self.assertEqual(gitops.parameter_value(["10.0.1.0/24", "10.0.2.0/24"]), "{10.0.1.0/24,10.0.2.0/24}")
 
@@ -196,7 +202,8 @@ class ConfigureValuesTest(unittest.TestCase):
             "public_cidrs": "10.0.1.0/24,10.0.2.0/24",
             "database_cidrs": "10.0.21.0/24",
             "alb_arn": "arn:aws:iam::123456789012:role/alb",
-            "ca_arn": "arn:aws:iam::123456789012:role/ca",
+            "karpenter_arn": "arn:aws:iam::123456789012:role/karpenter",
+            "node_role": "my-platform-dev-eks-node",
             "eso_arn": "arn:aws:iam::123456789012:role/eso",
             "grafana_arn": "arn:aws:iam::123456789012:role/grafana",
             "alertmanager_arn": "arn:aws:iam::123456789012:role/alertmanager",

@@ -55,6 +55,7 @@ resource "aws_subnet" "private" {
     var.kubernetes_cluster_name == "" ? {} : {
       "kubernetes.io/cluster/${var.kubernetes_cluster_name}" = "shared"
       "kubernetes.io/role/internal-elb"                      = "1"
+      "karpenter.sh/discovery"                               = var.kubernetes_cluster_name
     }
   )
 }

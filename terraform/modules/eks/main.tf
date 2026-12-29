@@ -164,6 +164,8 @@ resource "aws_iam_role_policy_attachment" "node_ecr" {
   role       = aws_iam_role.node.name
 }
 
+# Small fixed group for Karpenter and system pods. Karpenter adds nodes for the
+# rest.
 resource "aws_eks_node_group" "this" {
   cluster_name    = aws_eks_cluster.this.name
   node_group_name = "${var.name}-default"
@@ -179,12 +181,6 @@ resource "aws_eks_node_group" "this" {
 
   update_config {
     max_unavailable = 1
-  }
-
-  # The cluster-autoscaler owns desired_size at runtime. Ignore it so Terraform
-  # sets it only on create and does not fight the autoscaler on every apply.
-  lifecycle {
-    ignore_changes = [scaling_config[0].desired_size]
   }
 
   depends_on = [

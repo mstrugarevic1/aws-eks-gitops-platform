@@ -48,8 +48,8 @@ cluster_viewer_role_arns = []
 kubernetes_version  = "1.35"
 node_instance_types = ["t3.medium"]
 node_desired_size   = 2
-node_min_size       = 1
-node_max_size       = 4
+node_min_size       = 2
+node_max_size       = 3
 
 rds_instance_class        = "db.t4g.micro"
 rds_allocated_storage     = 20
