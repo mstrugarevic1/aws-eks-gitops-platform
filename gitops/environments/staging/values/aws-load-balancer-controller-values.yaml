@@ -1,3 +1,4 @@
+fullnameOverride: "aws-load-balancer-controller"
 clusterName: "my-platform-staging"
 region: "us-east-1"
 vpcId: "VPC_ID"

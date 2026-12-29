@@ -94,10 +94,16 @@ def repo_path(env, path):
     return path
 
 
-def sync_policy(env, create_namespace=False):
+def sync_policy(env, create_namespace=False, server_side_apply=False):
     policy = json.loads(json.dumps(env["syncPolicy"]))
+    options = []
     if create_namespace:
-        policy["syncOptions"] = ["CreateNamespace=true"]
+        options.append("CreateNamespace=true")
+    if server_side_apply:
+        # Large CRDs do not fit in the client-side last-applied annotation.
+        options.append("ServerSideApply=true")
+    if options:
+        policy["syncOptions"] = options
     return policy
 
 
@@ -110,7 +116,11 @@ def app_manifest(env, component):
             "server": env["destinationServer"],
             "namespace": namespace,
         },
-        "syncPolicy": sync_policy(env, component.get("createNamespace", False)),
+        "syncPolicy": sync_policy(
+            env,
+            component.get("createNamespace", False),
+            component.get("serverSideApply", False),
+        ),
     }
     value_files = [repo_path(env, p) for p in component.get("valueFiles", [])]
     value_files += [nested_get(env, p) for p in component.get("valueFilesFromEnv", [])]
@@ -240,6 +250,7 @@ def addon_values(env):
     roles = env["aws"]["roles"]
     return {
         "aws-load-balancer-controller-values.yaml": {
+            "fullnameOverride": "aws-load-balancer-controller",
             "clusterName": env["aws"]["clusterName"],
             "region": env["aws"]["region"],
             "vpcId": env["aws"]["vpcId"],

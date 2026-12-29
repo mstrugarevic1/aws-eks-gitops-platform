@@ -1,3 +1,9 @@
+# Default names, built from the release name, go over 63 characters. The operator
+# is a subchart and needs its own override.
+fullnameOverride: vm-stack
+victoria-metrics-operator:
+  fullnameOverride: vm-operator
+
 grafana:
   enabled: true
   # The VictoriaMetrics datasource uses the victoriametrics-metrics-datasource

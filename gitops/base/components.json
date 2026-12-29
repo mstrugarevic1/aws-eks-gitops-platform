@@ -16,6 +16,7 @@
       "enabledKey": "addons.awsLoadBalancerController",
       "wave": -5,
       "namespaceKey": "system",
+      "serverSideApply": true,
       "valueFiles": ["values/aws-load-balancer-controller-values.yaml"],
       "source": {
         "chart": "aws-load-balancer-controller",
@@ -41,6 +42,7 @@
       "wave": -5,
       "namespaceKey": "externalSecrets",
       "createNamespace": true,
+      "serverSideApply": true,
       "valueFiles": ["values/external-secrets-values.yaml"],
       "source": {
         "chart": "external-secrets",
@@ -62,6 +64,7 @@
       "wave": 10,
       "namespaceKey": "observability",
       "createNamespace": true,
+      "serverSideApply": true,
       "valueFiles": [
         "gitops/addons/observability/victoria-metrics-k8s-stack-values.yaml",
         "values/vm-stack-values.yaml"
@@ -91,6 +94,7 @@
       "wave": 10,
       "namespaceKey": "observability",
       "createNamespace": true,
+      "serverSideApply": true,
       "valueFiles": ["gitops/addons/observability/alloy-values.yaml"],
       "source": {
         "chart": "alloy",
