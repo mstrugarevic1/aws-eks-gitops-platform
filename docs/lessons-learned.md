@@ -23,9 +23,9 @@ used by IAM are now set explicitly and covered by a test.
 
 ## Karpenter Does Not Help A DaemonSet On A Full Node
 
-A `t3.medium` node runs at most 17 pods. Both managed nodes were full, so Alloy could
-not start there and their logs were missing. A new node does not fix that. Alloy now has
-the priority `system-node-critical`.
+Every node has a pod limit: 17 on a `t3.medium`, 8 on a `c7a.medium`. One node was full,
+so Alloy could not start there and its logs were missing. A new node does not fix that.
+Alloy now has the priority `system-node-critical`.
 
 ## Password Rotation Is Not Free
 
