@@ -168,7 +168,10 @@
       "helmParametersFromEnv": [
         { "name": "image.repository", "valueRef": "exampleApp.image.repository" },
         { "name": "image.tag", "valueRef": "exampleApp.image.tag" },
-        { "name": "metrics.enabled", "valueRef": "addons.observability" }
+        { "name": "metrics.enabled", "valueRef": "addons.observability" },
+        { "name": "networkPolicy.albCidrs", "valueRef": "aws.publicSubnetCidrs" },
+        { "name": "networkPolicy.databaseCidrs", "valueRef": "aws.databaseSubnetCidrs" },
+        { "name": "networkPolicy.metricsNamespace", "valueRef": "namespaces.observability" }
       ],
       "source": { "path": "gitops/apps/example-app/chart" }
     }

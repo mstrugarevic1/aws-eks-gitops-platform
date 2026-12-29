@@ -117,7 +117,11 @@ def sync_policy(env, create_namespace=False, server_side_apply=False, respect_ig
 
 def parameter_value(value):
     # ArgoCD accepts only strings as Helm parameter values.
-    return str(value).lower() if isinstance(value, bool) else value
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, list):
+        return "{" + ",".join(value) + "}"
+    return value
 
 
 def app_manifest(env, component):
@@ -392,6 +396,8 @@ def apply_outputs(env, outputs):
     env["aws"]["clusterName"] = outputs["cluster"]
     env["aws"]["region"] = outputs["region"]
     env["aws"]["vpcId"] = outputs["vpc"]
+    env["aws"]["publicSubnetCidrs"] = outputs["public_cidrs"].split(",")
+    env["aws"]["databaseSubnetCidrs"] = outputs["database_cidrs"].split(",")
     env["aws"]["roles"]["awsLoadBalancerController"] = outputs["alb_arn"]
     env["aws"]["roles"]["clusterAutoscaler"] = outputs["ca_arn"]
     env["aws"]["roles"]["externalSecrets"] = outputs["eso_arn"]
@@ -409,6 +415,8 @@ def configure_values(env_name):
     outputs = {
         "cluster": terraform_output("eks_cluster_name"),
         "vpc": terraform_output("vpc_id"),
+        "public_cidrs": terraform_output("public_subnet_cidrs"),
+        "database_cidrs": terraform_output("database_subnet_cidrs"),
         "alb_arn": terraform_output("alb_controller_role_arn"),
         "ca_arn": terraform_output("cluster_autoscaler_role_arn"),
         "eso_arn": terraform_output("eso_role_arn"),
@@ -482,6 +490,8 @@ def validate(env_name):
         "aws.region",
         "aws.clusterName",
         "aws.vpcId",
+        "aws.publicSubnetCidrs",
+        "aws.databaseSubnetCidrs",
         "aws.roles.awsLoadBalancerController",
         "aws.roles.clusterAutoscaler",
         "aws.roles.externalSecrets",
@@ -504,7 +514,7 @@ def validate(env_name):
             value = nested_get(env, path)
         except KeyError:
             value = None
-        if value in (None, ""):
+        if value in (None, "", []):
             errors.append(f"missing required value: {path}")
 
     # ECR repositories are created with IMMUTABLE tags, so a moving tag cannot be

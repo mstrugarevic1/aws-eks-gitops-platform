@@ -5,3 +5,11 @@ reloader:
   watchGlobally: false
   # Default strategy adds an env var that ArgoCD selfHeal can revert.
   reloadStrategy: annotations
+  # The app namespace denies all traffic by default. Reloader needs only the
+  # Kubernetes API. The "from" rule matches nothing else, so its port stays closed.
+  netpol:
+    enabled: true
+    from:
+      - podSelector:
+          matchLabels:
+            app: reloader

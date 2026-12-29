@@ -60,6 +60,14 @@ podDisruptionBudget:
   enabled: true
   maxUnavailable: 1
 
+# ArgoCD sets the CIDRs and the namespace from environment.json. Without them the
+# ALB and the database are blocked, not open.
+networkPolicy:
+  enabled: true
+  albCidrs: []
+  databaseCidrs: []
+  metricsNamespace: observability
+
 metrics:
   enabled: true
   path: /metrics

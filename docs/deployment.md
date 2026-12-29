@@ -477,7 +477,7 @@ make gitops-validate ENV=dev
 ```
 
 This updates `gitops/environments/dev/environment.json` with values such as
-cluster name, region, VPC ID, role ARNs, ECR URL, the application secret path,
+cluster name, region, VPC ID, subnet CIDRs, role ARNs, ECR URL, the application secret path,
 and the ARN of the RDS-managed secret.
 
 Alertmanager alerts are off by default. To get them by email, set `alarm_email` in
@@ -544,6 +544,11 @@ make apply-argocd-apps ENV=dev
 
 This applies `gitops/environments/dev/root-app.yaml`. ArgoCD then reconciles the
 child Applications for add-ons and workloads.
+
+The application namespace denies all traffic by default. The application accepts
+only the ALB and the metrics scraper, and reaches only DNS and the database.
+Anything else needs a rule in
+`gitops/apps/example-app/chart/templates/networkpolicy.yaml`.
 
 If the application pod is missing database environment variables, check the
 ExternalSecret:

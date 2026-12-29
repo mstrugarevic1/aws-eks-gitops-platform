@@ -118,6 +118,9 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(parameters["image.repository"], env["exampleApp"]["image"]["repository"])
         self.assertEqual(parameters["image.tag"], env["exampleApp"]["image"]["tag"])
 
+    def test_lists_become_helm_list_parameters(self):
+        self.assertEqual(gitops.parameter_value(["10.0.1.0/24", "10.0.2.0/24"]), "{10.0.1.0/24,10.0.2.0/24}")
+
     def test_app_metrics_follow_the_observability_addon(self):
         env = env_fixture()
         for enabled, expected in ((True, "true"), (False, "false")):
@@ -190,6 +193,8 @@ class ConfigureValuesTest(unittest.TestCase):
         outputs = {
             "cluster": "my-platform-dev",
             "vpc": "vpc-abc123",
+            "public_cidrs": "10.0.1.0/24,10.0.2.0/24",
+            "database_cidrs": "10.0.21.0/24",
             "alb_arn": "arn:aws:iam::123456789012:role/alb",
             "ca_arn": "arn:aws:iam::123456789012:role/ca",
             "eso_arn": "arn:aws:iam::123456789012:role/eso",
@@ -206,6 +211,8 @@ class ConfigureValuesTest(unittest.TestCase):
 
         self.assertEqual(updated["aws"]["accountId"], "123456789012")
         self.assertEqual(updated["aws"]["vpcId"], "vpc-abc123")
+        self.assertEqual(updated["aws"]["publicSubnetCidrs"], ["10.0.1.0/24", "10.0.2.0/24"])
+        self.assertEqual(updated["aws"]["databaseSubnetCidrs"], ["10.0.21.0/24"])
         self.assertEqual(updated["aws"]["roles"]["externalSecrets"], outputs["eso_arn"])
         self.assertEqual(updated["exampleApp"]["image"]["repository"], outputs["ecr_url"])
         self.assertEqual(updated["exampleApp"]["secretManagerPath"], outputs["secret_path"])

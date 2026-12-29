@@ -38,6 +38,16 @@ output "vpc_id" {
   value = module.network.vpc_id
 }
 
+output "public_subnet_cidrs" {
+  description = "Comma-separated. The ALB reaches the application from these subnets."
+  value       = join(",", var.public_subnet_cidrs)
+}
+
+output "database_subnet_cidrs" {
+  description = "Comma-separated. The application reaches RDS in these subnets."
+  value       = join(",", var.database_subnet_cidrs)
+}
+
 output "cluster_autoscaler_role_arn" {
   description = "Annotate the cluster-autoscaler ServiceAccount with this role ARN."
   value       = aws_iam_role.cluster_autoscaler.arn
