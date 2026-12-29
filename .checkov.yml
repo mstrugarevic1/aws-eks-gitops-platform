@@ -16,6 +16,9 @@ skip-check:
   # EKS public endpoint is not accessible to 0.0.0.0/0: the CIDRs come from
   # eks_public_access_cidrs, which rejects 0.0.0.0/0 and an empty list.
   - CKV_AWS_38
+  # EKS public endpoint is disabled: it is public on purpose, but only for the
+  # addresses in eks_public_access_cidrs.
+  - CKV_AWS_39
   # EKS secrets encryption is enabled: the cluster has no encryption_config with
   # a customer-managed KMS key.
   - CKV_AWS_58
