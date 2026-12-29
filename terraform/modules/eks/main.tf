@@ -50,6 +50,13 @@ resource "aws_eks_cluster" "this" {
 
   enabled_cluster_log_types = ["api", "audit", "authenticator"]
 
+  # Access comes only from access entries. The role that creates the cluster gets
+  # an admin entry, the others are below.
+  access_config {
+    authentication_mode                         = "API"
+    bootstrap_cluster_creator_admin_permissions = true
+  }
+
   vpc_config {
     subnet_ids              = var.private_subnet_ids
     endpoint_private_access = true
@@ -58,6 +65,59 @@ resource "aws_eks_cluster" "this" {
   }
 
   depends_on = [aws_iam_role_policy_attachment.cluster]
+}
+
+locals {
+  access_policies = merge(
+    { for arn in var.admin_role_arns : arn => "AmazonEKSClusterAdminPolicy" },
+    # Like the Kubernetes "view" role: no access to Secrets.
+    { for arn in var.viewer_role_arns : arn => "AmazonEKSViewPolicy" },
+  )
+}
+
+resource "aws_eks_access_entry" "this" {
+  for_each = local.access_policies
+
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = each.key
+}
+
+resource "aws_eks_access_policy_association" "this" {
+  for_each = local.access_policies
+
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = aws_eks_access_entry.this[each.key].principal_arn
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/${each.value}"
+
+  access_scope {
+    type = "cluster"
+  }
+}
+
+# EKS installs unmanaged copies of these three with the cluster. OVERWRITE lets
+# the managed add-ons take them over.
+resource "aws_eks_addon" "vpc_cni" {
+  cluster_name                = aws_eks_cluster.this.name
+  addon_name                  = "vpc-cni"
+  addon_version               = var.addon_versions.vpc_cni
+  resolve_conflicts_on_create = "OVERWRITE"
+}
+
+resource "aws_eks_addon" "kube_proxy" {
+  cluster_name                = aws_eks_cluster.this.name
+  addon_name                  = "kube-proxy"
+  addon_version               = var.addon_versions.kube_proxy
+  resolve_conflicts_on_create = "OVERWRITE"
+}
+
+# CoreDNS is a Deployment, so it needs nodes before it becomes active.
+resource "aws_eks_addon" "coredns" {
+  cluster_name                = aws_eks_cluster.this.name
+  addon_name                  = "coredns"
+  addon_version               = var.addon_versions.coredns
+  resolve_conflicts_on_create = "OVERWRITE"
+
+  depends_on = [aws_eks_node_group.this]
 }
 
 data "tls_certificate" "cluster" {
@@ -127,6 +187,9 @@ resource "aws_eks_node_group" "this" {
   depends_on = [
     aws_iam_role_policy_attachment.node_worker,
     aws_iam_role_policy_attachment.node_cni,
-    aws_iam_role_policy_attachment.node_ecr
+    aws_iam_role_policy_attachment.node_ecr,
+    # Nodes start with the pinned network add-ons.
+    aws_eks_addon.vpc_cni,
+    aws_eks_addon.kube_proxy,
   ]
 }

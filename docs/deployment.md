@@ -198,6 +198,9 @@ client_vpn = {
   dns_servers                = []
 }
 
+cluster_admin_role_arns  = []
+cluster_viewer_role_arns = []
+
 kubernetes_version  = "1.35"
 node_instance_types = ["t3.medium"]
 node_desired_size   = 2
@@ -244,7 +247,8 @@ client_vpn_connection_logging = {
 ```
 
 Keep the Cluster Autoscaler chart version in `gitops/base/components.json`
-aligned with the Kubernetes minor version.
+aligned with the Kubernetes minor version, and update `eks_addon_versions` in
+`terraform/stack/variables.tf` together with `kubernetes_version`.
 
 ### Client VPN Certificates
 
@@ -365,11 +369,22 @@ kubectl get nodes
 ```
 
 The Makefile reads the cluster name, region, and deployment role from Terraform
-outputs. Terraform creates the cluster with `deployment_role_arn`, so only that
-role has access to the Kubernetes API, and `kubectl` assumes it on every call.
+outputs. Terraform creates the cluster with `deployment_role_arn`, so that role
+always has access to the Kubernetes API, and `kubectl` assumes it by default.
 
-If `kubectl` returns `Unauthorized`, the shell identity cannot assume the
-deployment role. Check the trust policy as described in
+To use your own role, add its ARN to `cluster_admin_role_arns` (full access) or
+`cluster_viewer_role_arns` (read-only, without Secrets) in the tfvars file, apply,
+and select it:
+
+```bash
+# kubectl assumes this role
+make kubeconfig ENV=dev ROLE_ARN=arn:aws:iam::111111111111:role/my-role
+# the shell already runs as a role with access
+make kubeconfig ENV=dev ROLE_ARN=
+```
+
+If `kubectl` returns `Unauthorized`, the role has no access entry, or the shell
+identity cannot assume it. Check the trust policy as described in
 [Credentials And Permissions](#2-credentials-and-permissions).
 
 If `kubectl` times out, check the cluster endpoint mode and Client VPN endpoint:

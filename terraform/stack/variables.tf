@@ -206,3 +206,41 @@ variable "app_secret_recovery_days" {
   type        = number
   description = "Secrets Manager recovery window for the application secret. 0 deletes immediately for disposable environments; 7-30 keeps a recovery window."
 }
+
+variable "cluster_admin_role_arns" {
+  type        = list(string)
+  description = "IAM roles with full access to the cluster. Do not list deployment_role_arn: the cluster creator already has access."
+  default     = []
+
+  validation {
+    condition     = alltrue([for arn in var.cluster_admin_role_arns : can(regex("^arn:aws:iam::[0-9]{12}:role/", arn))])
+    error_message = "cluster_admin_role_arns must contain IAM role ARNs."
+  }
+}
+
+variable "cluster_viewer_role_arns" {
+  type        = list(string)
+  description = "IAM roles with read-only access to the cluster, without Secrets."
+  default     = []
+
+  validation {
+    condition     = alltrue([for arn in var.cluster_viewer_role_arns : can(regex("^arn:aws:iam::[0-9]{12}:role/", arn))])
+    error_message = "cluster_viewer_role_arns must contain IAM role ARNs."
+  }
+}
+
+# Latest versions for each Kubernetes version:
+# https://docs.aws.amazon.com/eks/latest/userguide/eks-add-ons.html
+variable "eks_addon_versions" {
+  type = object({
+    vpc_cni    = string
+    kube_proxy = string
+    coredns    = string
+  })
+  description = "Versions of the core EKS add-ons. Update them together with kubernetes_version."
+  default = {
+    vpc_cni    = "v1.23.2-eksbuild.12"
+    kube_proxy = "v1.35.3-eksbuild.81"
+    coredns    = "v1.14.7-eksbuild.35"
+  }
+}

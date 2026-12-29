@@ -97,14 +97,17 @@ check: fmt-check
 	done
 
 # Region comes from the Terraform output, not from AWS_REGION, so the kubeconfig
-# always matches the environment that was actually applied. Only the deployment
-# role has access to the Kubernetes API, so kubectl assumes it.
+# always matches the environment that was actually applied. kubectl assumes the
+# deployment role by default. Pass ROLE_ARN for another role with access, or an
+# empty ROLE_ARN to use the current AWS identity as it is.
+kubeconfig: ROLE_ARN ?= deployment
 kubeconfig:
 	@set -e; \
 	CLUSTER="$$(cd $(TF_DIR) && terraform output -raw eks_cluster_name)"; \
 	REGION="$$(cd $(TF_DIR) && terraform output -raw aws_region)"; \
-	ROLE_ARN="$$(cd $(TF_DIR) && terraform output -raw deployment_role_arn)"; \
-	aws eks update-kubeconfig --name "$$CLUSTER" --region "$$REGION" --role-arn "$$ROLE_ARN"
+	ROLE="$(ROLE_ARN)"; \
+	if [ "$$ROLE" = deployment ]; then ROLE="$$(cd $(TF_DIR) && terraform output -raw deployment_role_arn)"; fi; \
+	aws eks update-kubeconfig --name "$$CLUSTER" --region "$$REGION" $${ROLE:+--role-arn "$$ROLE"}
 
 configure-app-secret:
 	./scripts/configure-app-secret.sh $(ENV)
