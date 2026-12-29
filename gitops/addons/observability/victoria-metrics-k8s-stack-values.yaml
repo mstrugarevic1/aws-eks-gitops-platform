@@ -4,8 +4,43 @@ fullnameOverride: vm-stack
 victoria-metrics-operator:
   fullnameOverride: vm-operator
 
+# Generates the Grafana admin password once, inside the cluster. The chart would
+# otherwise create a new one on every ArgoCD render.
+extraObjects:
+  - apiVersion: generators.external-secrets.io/v1alpha1
+    kind: Password
+    metadata:
+      name: grafana-admin
+    spec:
+      length: 32
+      symbols: 0
+      noUpper: false
+      allowRepeat: true
+      secretKeys:
+        - admin-password
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: grafana-admin
+    spec:
+      refreshPolicy: CreatedOnce
+      target:
+        name: grafana-admin
+        template:
+          mergePolicy: Merge
+          data:
+            admin-user: admin
+      dataFrom:
+        - sourceRef:
+            generatorRef:
+              apiVersion: generators.external-secrets.io/v1alpha1
+              kind: Password
+              name: grafana-admin
+
 grafana:
   enabled: true
+  admin:
+    existingSecret: grafana-admin
   # The VictoriaMetrics datasource uses the victoriametrics-metrics-datasource
   # Grafana plugin; install it so the VM datasource (and the metric dashboards)
   # work. Grafana downloads it at startup (needs egress through the NAT gateway).

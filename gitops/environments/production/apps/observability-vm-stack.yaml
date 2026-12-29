@@ -25,6 +25,19 @@ spec:
     syncOptions:
       - "CreateNamespace=true"
       - "ServerSideApply=true"
+      - "RespectIgnoreDifferences=true"
+  ignoreDifferences:
+    -
+      kind: "Secret"
+      name: "vm-operator-validation"
+      jsonPointers:
+        - "/data"
+    -
+      group: "admissionregistration.k8s.io"
+      kind: "ValidatingWebhookConfiguration"
+      name: "vm-operator-admission"
+      jqPathExpressions:
+        - ".webhooks[]?.clientConfig.caBundle"
   sources:
     -
       repoURL: "https://victoriametrics.github.io/helm-charts/"

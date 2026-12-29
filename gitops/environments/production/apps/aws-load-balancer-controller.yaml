@@ -24,6 +24,25 @@ spec:
         maxDuration: "3m"
     syncOptions:
       - "ServerSideApply=true"
+      - "RespectIgnoreDifferences=true"
+  ignoreDifferences:
+    -
+      kind: "Secret"
+      name: "aws-load-balancer-tls"
+      jsonPointers:
+        - "/data"
+    -
+      group: "admissionregistration.k8s.io"
+      kind: "MutatingWebhookConfiguration"
+      name: "aws-load-balancer-webhook"
+      jqPathExpressions:
+        - ".webhooks[]?.clientConfig.caBundle"
+    -
+      group: "admissionregistration.k8s.io"
+      kind: "ValidatingWebhookConfiguration"
+      name: "aws-load-balancer-webhook"
+      jqPathExpressions:
+        - ".webhooks[]?.clientConfig.caBundle"
   sources:
     -
       repoURL: "https://aws.github.io/eks-charts"

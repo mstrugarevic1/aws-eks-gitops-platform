@@ -17,6 +17,25 @@
       "wave": -5,
       "namespaceKey": "system",
       "serverSideApply": true,
+      "ignoreDifferences": [
+        {
+          "kind": "Secret",
+          "name": "aws-load-balancer-tls",
+          "jsonPointers": ["/data"]
+        },
+        {
+          "group": "admissionregistration.k8s.io",
+          "kind": "MutatingWebhookConfiguration",
+          "name": "aws-load-balancer-webhook",
+          "jqPathExpressions": [".webhooks[]?.clientConfig.caBundle"]
+        },
+        {
+          "group": "admissionregistration.k8s.io",
+          "kind": "ValidatingWebhookConfiguration",
+          "name": "aws-load-balancer-webhook",
+          "jqPathExpressions": [".webhooks[]?.clientConfig.caBundle"]
+        }
+      ],
       "valueFiles": ["values/aws-load-balancer-controller-values.yaml"],
       "source": {
         "chart": "aws-load-balancer-controller",
@@ -65,6 +84,19 @@
       "namespaceKey": "observability",
       "createNamespace": true,
       "serverSideApply": true,
+      "ignoreDifferences": [
+        {
+          "kind": "Secret",
+          "name": "vm-operator-validation",
+          "jsonPointers": ["/data"]
+        },
+        {
+          "group": "admissionregistration.k8s.io",
+          "kind": "ValidatingWebhookConfiguration",
+          "name": "vm-operator-admission",
+          "jqPathExpressions": [".webhooks[]?.clientConfig.caBundle"]
+        }
+      ],
       "valueFiles": [
         "gitops/addons/observability/victoria-metrics-k8s-stack-values.yaml",
         "values/vm-stack-values.yaml"
