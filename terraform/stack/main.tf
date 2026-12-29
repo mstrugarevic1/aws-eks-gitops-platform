@@ -301,6 +301,48 @@ resource "aws_iam_role_policy" "grafana" {
   policy = data.aws_iam_policy_document.grafana.json
 }
 
+# IRSA role for Alertmanager to publish to the alerts SNS topic.
+data "aws_iam_policy_document" "alertmanager_assume" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    principals {
+      type        = "Federated"
+      identifiers = [module.eks.oidc_provider_arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${module.eks.oidc_provider_url}:sub"
+      values   = ["system:serviceaccount:observability:vmalertmanager-vm-stack"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${module.eks.oidc_provider_url}:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "alertmanager" {
+  name               = "${local.name}-alertmanager"
+  assume_role_policy = data.aws_iam_policy_document.alertmanager_assume.json
+}
+
+data "aws_iam_policy_document" "alertmanager" {
+  statement {
+    actions   = ["sns:Publish"]
+    resources = [module.observability.sns_topic_arn]
+  }
+}
+
+resource "aws_iam_role_policy" "alertmanager" {
+  name   = "publish-alerts"
+  role   = aws_iam_role.alertmanager.id
+  policy = data.aws_iam_policy_document.alertmanager.json
+}
+
 # EBS CSI driver so PersistentVolumeClaims (observability storage) can provision
 # EBS volumes. Recent EKS versions do not ship it by default.
 data "aws_iam_policy_document" "ebs_csi_assume" {

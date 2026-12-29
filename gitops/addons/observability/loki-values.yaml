@@ -2,7 +2,7 @@
 # datasource use loki.observability.svc.cluster.local.
 fullnameOverride: loki
 
-deploymentMode: SingleBinary
+deploymentMode: Monolithic
 
 loki:
   auth_enabled: false
@@ -19,6 +19,12 @@ loki:
           period: 24h
   storage:
     type: filesystem
+  # The compactor deletes logs older than this. Same period as the metrics.
+  limits_config:
+    retention_period: 14d
+  compactor:
+    retention_enabled: true
+    delete_request_store: filesystem
 
 singleBinary:
   replicas: 1
