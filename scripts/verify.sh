@@ -122,7 +122,7 @@ else
 fi
 
 echo "== Secrets =="
-if kubectl -n "$eso_ns" get deployment external-secrets -o jsonpath='{.status.availableReplicas}' 2>/dev/null | grep -qE '^[1-9]'; then
+if kubectl -n "$eso_ns" get deployment "${env}-external-secrets" -o jsonpath='{.status.availableReplicas}' 2>/dev/null | grep -qE '^[1-9]'; then
   pass "External Secrets Operator available in ${eso_ns}"
 else
   fail "External Secrets Operator not available in ${eso_ns}"

@@ -1,5 +1,8 @@
 controller:
   type: daemonset
+  # Nodes have a pod limit. On a full node this moves another pod away, so logs
+  # are collected everywhere.
+  priorityClassName: system-node-critical
 
 alloy:
   configMap:
