@@ -4,7 +4,7 @@ output "ecr_push_role_arn" {
 }
 
 output "oidc_provider_arn" {
-  value = aws_iam_openid_connect_provider.github.arn
+  value = local.github_oidc_provider_arn
 }
 
 output "terraform_plan_role_arn" {

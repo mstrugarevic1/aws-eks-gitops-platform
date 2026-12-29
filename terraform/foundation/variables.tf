@@ -50,3 +50,9 @@ variable "deploy_role_name" {
   description = "Name of the role that applies terraform/stack. Must not start with stack_name."
   default     = "platform-terraform-deploy"
 }
+
+variable "create_github_oidc_provider" {
+  type        = bool
+  description = "Set to false when the account already has the GitHub OIDC provider."
+  default     = true
+}
