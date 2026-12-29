@@ -95,6 +95,14 @@ terraform -chdir=terraform/foundation apply -state=dev.tfstate \
   -var aws_region=us-east-1
 ```
 
+An account can have only one GitHub OIDC provider. If this command lists
+`token.actions.githubusercontent.com`, add
+`-var create_github_oidc_provider=false` to the apply:
+
+```bash
+aws iam list-open-id-connect-providers
+```
+
 Use the `terraform_deploy_role_arn` output as `deployment_role_arn`. Foundation
 has no remote backend, so its state is local. Use a separate state file for each
 account and keep it.
