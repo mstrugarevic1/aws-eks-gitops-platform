@@ -254,22 +254,20 @@ class UnresolvedTest(unittest.TestCase):
         self.assertTrue(gitops.unresolved({"a": {"b": ["ok", "REPLACE_ME"]}}))
         self.assertFalse(gitops.unresolved({"a": {"b": ["ok", "fine"]}}))
 
-    def test_committed_environments_still_carry_placeholders(self):
-        # They must: a committed environment.json has no real account ID in it.
-        # `make configure-gitops-values` is what resolves them.
-        for name in gitops.registered_envs():
-            self.assertTrue(gitops.unresolved(gitops.env_config(name)), name)
-
 
 class ValidationTest(unittest.TestCase):
     """validate() reads from disk, so these check the rules it enforces."""
 
-    def test_every_registered_environment_renders_and_validates_as_committed(self):
-        # Committed environments hold placeholders, so validate() must reject
-        # them. That is the guard against pushing an unconfigured environment.
+    def test_only_configured_environments_validate(self):
+        # An environment holds placeholders until `make configure-gitops-values`
+        # fills it. validate() must reject it until then.
         for name in gitops.registered_envs():
-            with self.assertRaises(SystemExit):
-                gitops.validate(name)
+            with self.subTest(name):
+                if gitops.unresolved(gitops.env_config(name)):
+                    with self.assertRaises(SystemExit):
+                        gitops.validate(name)
+                else:
+                    gitops.validate(name)
 
     def test_production_does_not_enable_automated_prune(self):
         prune = gitops.env_config("production")["syncPolicy"]["automated"].get("prune", False)

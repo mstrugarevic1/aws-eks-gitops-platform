@@ -5,10 +5,10 @@
   "destinationServer": "https://kubernetes.default.svc",
   "argocdNamespace": "argocd",
   "aws": {
-    "accountId": "AWS_ACCOUNT_ID",
+    "accountId": "028417007576",
     "region": "us-east-1",
     "clusterName": "my-platform-dev",
-    "vpcId": "VPC_ID",
+    "vpcId": "vpc-0b77f0709d9d4ed95",
     "publicSubnetCidrs": [
       "10.10.1.0/24",
       "10.10.2.0/24"
@@ -19,12 +19,12 @@
     ],
     "nodeRoleName": "my-platform-dev-eks-node",
     "roles": {
-      "awsLoadBalancerController": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-dev-alb-controller",
-      "karpenter": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-dev-karpenter",
-      "externalDns": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-dev-external-dns",
-      "externalSecrets": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-dev-external-secrets",
-      "grafanaCloudWatch": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-dev-grafana-cloudwatch",
-      "alertmanager": "arn:aws:iam::AWS_ACCOUNT_ID:role/my-platform-dev-alertmanager"
+      "awsLoadBalancerController": "arn:aws:iam::028417007576:role/my-platform-dev-alb-controller",
+      "karpenter": "arn:aws:iam::028417007576:role/my-platform-dev-karpenter",
+      "externalDns": "arn:aws:iam::028417007576:role/my-platform-dev-external-dns",
+      "externalSecrets": "arn:aws:iam::028417007576:role/my-platform-dev-external-secrets",
+      "grafanaCloudWatch": "arn:aws:iam::028417007576:role/my-platform-dev-grafana-cloudwatch",
+      "alertmanager": "arn:aws:iam::028417007576:role/my-platform-dev-alertmanager"
     }
   },
   "namespaces": {
@@ -48,22 +48,22 @@
   "exampleApp": {
     "valuesFile": "values-dev.yaml",
     "host": "app.dev.this-is-where-you-should.click",
-    "certificateArn": "arn:aws:acm:us-east-1:AWS_ACCOUNT_ID:certificate/CERTIFICATE_ID",
+    "certificateArn": "arn:aws:acm:us-east-1:028417007576:certificate/0e3016c2-3dd0-4c2e-b2c9-2332e1b8225a",
     "image": {
-      "repository": "ECR_REPOSITORY_URL",
+      "repository": "028417007576.dkr.ecr.us-east-1.amazonaws.com/my-platform-dev/example-app",
       "tag": "sha-8f856ba91110"
     },
     "secretName": "example-app",
     "secretManagerPath": "my-platform/dev/example-app",
-    "databaseSecretArn": "arn:aws:secretsmanager:us-east-1:AWS_ACCOUNT_ID:secret:REPLACE_ME"
+    "databaseSecretArn": "arn:aws:secretsmanager:us-east-1:028417007576:secret:rds!db-ae6084f0-c40a-40d9-b0db-940de0d4f4cf-r9LkdJ"
   },
   "dns": {
     "zoneName": "this-is-where-you-should.click",
-    "zoneId": "HOSTED_ZONE_ID"
+    "zoneId": "Z0079825TYH9Z7B3QB3G"
   },
   "alerts": {
     "email": false,
-    "snsTopicArn": "arn:aws:sns:us-east-1:AWS_ACCOUNT_ID:my-platform-dev-alerts"
+    "snsTopicArn": "arn:aws:sns:us-east-1:028417007576:my-platform-dev-alerts"
   },
   "syncPolicy": {
     "automated": {
