@@ -7,6 +7,9 @@ RUN pip install --no-cache-dir --prefix=/install/prefix -r requirements.txt
 
 FROM python:3.14-slim
 
+# Not needed at runtime, and its bundled packages show up in vulnerability scans.
+RUN pip uninstall --yes --root-user-action=ignore pip
+
 # UID/GID must match the pod securityContext in the Helm chart
 # (gitops/apps/example-app/chart/templates/deployment.yaml).
 RUN groupadd --gid 10001 app && useradd --uid 10001 --gid 10001 --no-create-home app

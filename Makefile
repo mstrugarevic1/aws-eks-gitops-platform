@@ -164,7 +164,7 @@ verify:
 destroy-gitops:
 	./scripts/destroy-gitops.sh $(ENV)
 
-# Builds and pushes the example application image. ECR tags are immutable, so
+# Builds, scans and pushes the example application image. ECR tags are immutable, so
 # TAG must be new on every build.
 build-app:
 	@test -n "$(TAG)" || { echo "usage: make build-app ENV=<env> TAG=<tag>"; exit 1; }
@@ -174,6 +174,8 @@ build-app:
 	REGISTRY="$${ECR_URL%%/*}"; \
 	aws ecr get-login-password --region "$$REGION" | docker login --username AWS --password-stdin "$$REGISTRY"; \
 	docker build --platform linux/amd64 -t "$$ECR_URL:$(TAG)" app; \
+	docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image \
+		--scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$$ECR_URL:$(TAG)"; \
 	docker push "$$ECR_URL:$(TAG)"; \
 	echo "Pushed $$ECR_URL:$(TAG). Next: make set-image-tag ENV=$(ENV) TAG=$(TAG)"
 

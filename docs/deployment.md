@@ -381,11 +381,14 @@ make set-image-tag ENV=dev TAG=0.1.0
 
 After this first image, GitHub Actions does the rest:
 
-- `build-app.yml`: a merge to `main` that changes `app/` builds and tests the
-  image, pushes it as `sha-<commit>`, and commits the new tag for `dev`.
+- `build-app.yml`: a merge to `main` that changes `app/` builds, tests
+  and scans the image, pushes it as `sha-<commit>`, and commits the new tag for `dev`.
 - `promote-app.yml`: run it by hand and choose `staging` or `production`. It
   copies the image from the previous environment without a rebuild and links to
   the pull request to open. Merging that pull request deploys the image.
+
+An image with a fixable HIGH or CRITICAL vulnerability is not pushed, by the
+workflow or by `make build-app`.
 
 Until the AWS role below exists, both workflows skip the AWS steps. Apply
 `terraform/foundation` once per AWS account, with credentials for that account.
