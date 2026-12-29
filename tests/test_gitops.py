@@ -233,6 +233,14 @@ class ConfigureValuesTest(unittest.TestCase):
         self.assertEqual(updated["dns"]["zoneId"], outputs["zone_id"])
 
 
+class ExternalSecretsTest(unittest.TestCase):
+    def test_store_uses_the_service_account_of_the_chart(self):
+        env = env_fixture()
+        account = gitops.addon_values(env)["external-secrets-values.yaml"]["serviceAccount"]["name"]
+        store = next(m for m in gitops.external_secret_manifests(env) if m["kind"] == "ClusterSecretStore")
+        self.assertEqual(store["spec"]["provider"]["aws"]["auth"]["jwt"]["serviceAccountRef"]["name"], account)
+
+
 class UnresolvedTest(unittest.TestCase):
     def test_placeholders_are_detected(self):
         for value in (
