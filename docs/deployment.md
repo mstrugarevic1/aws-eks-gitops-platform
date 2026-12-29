@@ -379,10 +379,18 @@ make set-image-tag ENV=dev TAG=0.1.0
 
 `set-image-tag` updates GitOps environment config and renders manifests.
 
-Optional CI path: `.github/workflows/build-app.yml` can build and push the image
-manually through GitHub Actions. Apply `terraform/foundation` once per AWS
-account first, with credentials for that account. It creates the GitHub OIDC
-provider and the ECR push role. Set these variables for the target environment:
+After this first image, GitHub Actions does the rest:
+
+- `build-app.yml`: a merge to `main` that changes `app/` builds and tests the
+  image, pushes it as `sha-<commit>`, and commits the new tag for `dev`.
+- `promote-app.yml`: run it by hand and choose `staging` or `production`. It
+  copies the image from the previous environment without a rebuild and links to
+  the pull request to open. Merging that pull request deploys the image.
+
+Until the AWS role below exists, both workflows skip the AWS steps. Apply
+`terraform/foundation` once per AWS account, with credentials for that account.
+It creates the GitHub OIDC provider and the ECR role. Set these variables for
+the target environment:
 
 - `github_repo`: your repository as `owner/name`
 - `github_environment`: the GitHub Environment name, for example `dev`
