@@ -38,6 +38,16 @@ module "eks" {
   ecr_force_delete         = var.ecr_force_delete
   app_secret_name          = local.app_secret_name
   app_secret_recovery_days = var.app_secret_recovery_days
+  admin_role_arns          = var.cluster_admin_role_arns
+  viewer_role_arns         = var.cluster_viewer_role_arns
+  addon_versions           = var.eks_addon_versions
+}
+
+check "kube_proxy_version" {
+  assert {
+    condition     = startswith(var.eks_addon_versions.kube_proxy, "v${var.kubernetes_version}.")
+    error_message = "eks_addon_versions.kube_proxy must match kubernetes_version."
+  }
 }
 
 check "eks_public_access_cidrs" {

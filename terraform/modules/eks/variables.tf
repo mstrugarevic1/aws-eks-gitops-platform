@@ -72,3 +72,22 @@ variable "app_secret_recovery_days" {
   description = "Secrets Manager recovery window in days. 0 deletes the secret immediately on destroy."
   default     = 7
 }
+
+variable "admin_role_arns" {
+  type        = list(string)
+  description = "IAM roles with full access to the cluster."
+}
+
+variable "viewer_role_arns" {
+  type        = list(string)
+  description = "IAM roles with read-only access to the cluster, without Secrets."
+}
+
+variable "addon_versions" {
+  type = object({
+    vpc_cni    = string
+    kube_proxy = string
+    coredns    = string
+  })
+  description = "Versions of the core EKS add-ons."
+}
