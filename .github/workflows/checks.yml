@@ -98,7 +98,7 @@ jobs:
           python-version: "3.12"
       - run: pip install ruff==0.8.4
       - name: py_compile
-        run: python -m py_compile scripts/gitops.py scripts/check-doc-links.py app/main.py
+        run: python -m py_compile scripts/gitops.py scripts/render-charts.py scripts/check-doc-links.py app/main.py
       - name: ruff
         run: ruff check .
       - name: unit tests
@@ -130,9 +130,11 @@ jobs:
 
   kubernetes:
     runs-on: ubuntu-latest
-    needs: discover
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
       - uses: azure/setup-helm@v4
         with:
           version: v3.16.3
@@ -146,27 +148,28 @@ jobs:
             | tar -xz -C /tmp kubeconform
           sudo mv /tmp/kubeconform /usr/local/bin/
 
+      # Every chart in components.json, at its pinned version and with our values.
+      - name: render all charts
+        run: |
+          pip install PyYAML==6.0.2
+          python3 scripts/render-charts.py /tmp/rendered
+
       # CRD schemas (ArgoCD Application, ExternalSecret, VMServiceScrape) come
-      # from the community catalog, so no cluster is needed.
+      # from the community catalog, so no cluster is needed. The CRDs themselves
+      # have no schema there.
       - name: validate rendered manifests
         run: |
-          mkdir -p /tmp/rendered
-          for env in $(echo '${{ needs.discover.outputs.environments }}' | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin)))'); do
-            helm template example-app gitops/apps/example-app/chart \
-              --values "gitops/apps/example-app/chart/values-${env}.yaml" \
-              --set image.repository=123456789012.dkr.ecr.us-east-1.amazonaws.com/example-app \
-              --set image.tag=0.1.0 \
-              > "/tmp/rendered/${env}-example-app.yaml"
-          done
           kubeconform \
             -strict \
             -summary \
             -kubernetes-version 1.35.0 \
+            -skip CustomResourceDefinition \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            /tmp/rendered \
+            /tmp/rendered/manifests \
             gitops/environments/*/root-app.yaml \
-            gitops/environments/*/apps/*.yaml
+            gitops/environments/*/apps/*.yaml \
+            gitops/environments/*/manifests/external-secrets/*.yaml
 
   repository:
     runs-on: ubuntu-latest
