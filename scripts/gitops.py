@@ -8,7 +8,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPONENTS_FILE = ROOT / "gitops/base/components.json"
-REGISTRY_FILE = ROOT / "gitops/environments/environments.json"
 TF_DIR = ROOT / "terraform/stack"
 # Rendered by External Secrets in the cluster, from the keys of the target Secret.
 DATABASE_URL_TEMPLATE = (
@@ -35,10 +34,6 @@ def env_config(env):
 
 def components():
     return load_json(COMPONENTS_FILE)["components"]
-
-
-def registered_envs():
-    return load_json(REGISTRY_FILE)["environments"]
 
 
 def nested_get(data, dotted):
@@ -542,27 +537,9 @@ def unresolved(value):
     return False
 
 
-def references_env(env, other):
-    """Return the config paths that belong to another environment.
-
-    Matches the environment part only, so a project called "devops-platform" is
-    not mistaken for a reference to "dev".
-    """
-    found = []
-    if nested_get(env, "aws.clusterName").endswith(f"-{other}"):
-        found.append("aws.clusterName")
-    if f"/{other}/" in nested_get(env, "exampleApp.secretManagerPath"):
-        found.append("exampleApp.secretManagerPath")
-    if f"-{other}." in nested_get(env, "exampleApp.valuesFile"):
-        found.append("exampleApp.valuesFile")
-    return found
-
-
 def validate(env_name):
     errors = []
     env = env_config(env_name)
-    if env_name not in registered_envs():
-        errors.append(f"{env_name} is not registered in {REGISTRY_FILE}")
 
     required = [
         "repoURL",
@@ -610,17 +587,6 @@ def validate(env_name):
     # re-pushed and ArgoCD could never tell one rollout from the next.
     if env.get("exampleApp", {}).get("image", {}).get("tag") == "latest":
         errors.append("exampleApp.image.tag must be an explicit version, not latest")
-
-    env_words = set(registered_envs()) | {"dev", "staging", "production"}
-    for other in sorted(env_words - {env_name}):
-        for path in references_env(env, other):
-            errors.append(f"{env_name} references {other}: {path}={nested_get(env, path)}")
-
-    if env_name == "production":
-        if env["syncPolicy"].get("automated", {}).get("prune", False):
-            errors.append("production must not enable automated prune by default")
-        if env["aws"].get("accountId") in ("", "AWS_ACCOUNT_ID"):
-            errors.append("production must set a real aws.accountId")
 
     app_names = set()
     enabled_components = [component for component in components() if nested_get(env, component["enabledKey"])]

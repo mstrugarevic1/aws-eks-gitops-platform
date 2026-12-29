@@ -72,73 +72,25 @@ variable "node_max_size" {
   type = number
 }
 
-variable "eks_endpoint_public_access" {
-  type = bool
-}
-
 variable "eks_public_access_cidrs" {
   type        = list(string)
-  description = "CIDRs allowed to reach the public EKS API endpoint when public access is enabled. Sensitive because plans are public in GitHub Actions."
+  description = "CIDRs allowed to reach the public EKS API endpoint. Sensitive because plans are public in GitHub Actions."
   sensitive   = true
 
   validation {
     condition     = alltrue([for c in var.eks_public_access_cidrs : can(cidrnetmask(c))])
     error_message = "eks_public_access_cidrs must contain only valid CIDR blocks."
   }
-}
 
-variable "client_vpn" {
-  type = object({
-    enabled                    = bool
-    client_cidr_block          = string
-    server_certificate_arn     = string
-    root_certificate_chain_arn = string
-    split_tunnel               = bool
-    dns_servers                = list(string)
-  })
-  description = "Optional AWS Client VPN endpoint. Certificate ARNs must already exist in ACM."
-  default = {
-    enabled                    = false
-    client_cidr_block          = "10.255.0.0/22"
-    server_certificate_arn     = ""
-    root_certificate_chain_arn = ""
-    split_tunnel               = true
-    dns_servers                = []
+  # An empty list would make EKS use its default, 0.0.0.0/0.
+  validation {
+    condition     = length(var.eks_public_access_cidrs) > 0
+    error_message = "eks_public_access_cidrs must contain at least one CIDR block."
   }
 
   validation {
-    condition     = !var.client_vpn.enabled || can(cidrnetmask(var.client_vpn.client_cidr_block))
-    error_message = "client_vpn.client_cidr_block must be a valid CIDR when Client VPN is enabled."
-  }
-
-  validation {
-    condition     = !var.client_vpn.enabled || (var.client_vpn.server_certificate_arn != "" && var.client_vpn.root_certificate_chain_arn != "")
-    error_message = "client_vpn certificate ARNs are required when Client VPN is enabled."
-  }
-}
-
-variable "client_vpn_connection_logging" {
-  type = object({
-    enabled               = bool
-    cloudwatch_log_group  = string
-    cloudwatch_log_stream = string
-  })
-  description = "Optional Client VPN connection logging. When enabled, provide an existing CloudWatch log group and stream."
-  default = {
-    enabled               = false
-    cloudwatch_log_group  = ""
-    cloudwatch_log_stream = ""
-  }
-
-  validation {
-    condition = (
-      !var.client_vpn_connection_logging.enabled ||
-      (
-        var.client_vpn_connection_logging.cloudwatch_log_group != "" &&
-        var.client_vpn_connection_logging.cloudwatch_log_stream != ""
-      )
-    )
-    error_message = "Client VPN connection logging requires a CloudWatch log group and stream when enabled."
+    condition     = !anytrue([for c in var.eks_public_access_cidrs : endswith(c, "/0")])
+    error_message = "eks_public_access_cidrs must not open the EKS API to the whole internet."
   }
 }
 
@@ -199,7 +151,7 @@ variable "rds_db_name" {
 
 variable "ecr_force_delete" {
   type        = bool
-  description = "Delete the ECR repository on destroy even if it still holds images. Convenient for disposable environments, unsafe for production."
+  description = "Delete the ECR repository on destroy even if it still holds images."
 }
 
 variable "app_secret_recovery_days" {
