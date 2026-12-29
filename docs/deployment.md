@@ -575,11 +575,12 @@ kubectl -n argocd get secret argocd-initial-admin-secret \
 kubectl -n argocd port-forward svc/argocd-server 8080:443
 ```
 
-Open Grafana at `http://localhost:3000` as `admin`. The Service and Secret names
-start with the environment name:
+Open Grafana at `http://localhost:3000` as `admin`. External Secrets generates the
+password once and keeps it in the `grafana-admin` Secret. The Service name starts
+with the environment name:
 
 ```bash
-kubectl -n observability get secret dev-observability-vm-stack-grafana \
+kubectl -n observability get secret grafana-admin \
   -o jsonpath='{.data.admin-password}' | base64 --decode
 kubectl -n observability port-forward svc/dev-observability-vm-stack-grafana 3000:80
 ```

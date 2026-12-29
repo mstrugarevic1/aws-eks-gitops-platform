@@ -94,7 +94,7 @@ def repo_path(env, path):
     return path
 
 
-def sync_policy(env, create_namespace=False, server_side_apply=False):
+def sync_policy(env, create_namespace=False, server_side_apply=False, respect_ignore_differences=False):
     policy = json.loads(json.dumps(env["syncPolicy"]))
     options = []
     if create_namespace:
@@ -102,6 +102,9 @@ def sync_policy(env, create_namespace=False, server_side_apply=False):
     if server_side_apply:
         # Large CRDs do not fit in the client-side last-applied annotation.
         options.append("ServerSideApply=true")
+    if respect_ignore_differences:
+        # Without this, ignored fields are hidden from the diff but still overwritten on sync.
+        options.append("RespectIgnoreDifferences=true")
     if options:
         policy["syncOptions"] = options
     return policy
@@ -120,8 +123,11 @@ def app_manifest(env, component):
             env,
             component.get("createNamespace", False),
             component.get("serverSideApply", False),
+            "ignoreDifferences" in component,
         ),
     }
+    if "ignoreDifferences" in component:
+        spec["ignoreDifferences"] = component["ignoreDifferences"]
     value_files = [repo_path(env, p) for p in component.get("valueFiles", [])]
     value_files += [nested_get(env, p) for p in component.get("valueFilesFromEnv", [])]
     parameters = [

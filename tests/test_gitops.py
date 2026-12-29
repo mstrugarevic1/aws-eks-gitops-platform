@@ -97,6 +97,13 @@ class ManifestTest(unittest.TestCase):
             manifest = gitops.app_manifest(env, component(name))
             self.assertIn("ServerSideApply=true", manifest["spec"]["syncPolicy"]["syncOptions"], name)
 
+    def test_generated_webhook_certs_are_not_overwritten_on_sync(self):
+        env = env_fixture()
+        for name in ("aws-load-balancer-controller", "observability-vm-stack"):
+            spec = gitops.app_manifest(env, component(name))["spec"]
+            self.assertIn("RespectIgnoreDifferences=true", spec["syncPolicy"]["syncOptions"], name)
+            self.assertIn("Secret", [d["kind"] for d in spec["ignoreDifferences"]], name)
+
     def test_helm_chart_component_pins_a_target_revision(self):
         env = env_fixture()
         manifest = gitops.app_manifest(env, component("metrics-server"))
