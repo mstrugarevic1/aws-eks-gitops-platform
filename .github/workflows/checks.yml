@@ -148,6 +148,13 @@ jobs:
             | tar -xz -C /tmp kubeconform
           sudo mv /tmp/kubeconform /usr/local/bin/
 
+      # public.ecr.aws limits anonymous downloads per IP, and runners share theirs.
+      # Charts are pinned, so download them only when components.json changes.
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/rendered/charts
+          key: charts-${{ hashFiles('gitops/base/components.json') }}
+
       # Every chart in components.json, at its pinned version and with our values.
       - name: render all charts
         run: |
@@ -169,7 +176,7 @@ jobs:
             /tmp/rendered/manifests \
             gitops/environments/*/root-app.yaml \
             gitops/environments/*/apps/*.yaml \
-            gitops/environments/*/manifests/external-secrets/*.yaml
+            gitops/environments/*/manifests/*/*.yaml
 
   repository:
     runs-on: ubuntu-latest
