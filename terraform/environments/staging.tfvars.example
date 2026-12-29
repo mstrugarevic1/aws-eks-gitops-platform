@@ -56,3 +56,7 @@ ecr_force_delete         = false
 app_secret_recovery_days = 30
 
 alarm_email = ""
+
+# Existing public hosted zone in this AWS account, and the application's name in it.
+hosted_zone_name = "this-is-where-you-should.click"
+app_domain_name  = "app.staging.this-is-where-you-should.click"

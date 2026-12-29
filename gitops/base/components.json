@@ -64,6 +64,18 @@
       "source": { "path": "manifests/karpenter" }
     },
     {
+      "name": "external-dns",
+      "enabledKey": "addons.externalDns",
+      "wave": -5,
+      "namespaceKey": "system",
+      "valueFiles": ["values/external-dns-values.yaml"],
+      "source": {
+        "chart": "external-dns",
+        "repoURL": "https://kubernetes-sigs.github.io/external-dns/",
+        "targetRevision": "1.24.0"
+      }
+    },
+    {
       "name": "external-secrets",
       "enabledKey": "addons.externalSecrets",
       "wave": -5,
@@ -176,6 +188,8 @@
       "helmParametersFromEnv": [
         { "name": "image.repository", "valueRef": "exampleApp.image.repository" },
         { "name": "image.tag", "valueRef": "exampleApp.image.tag" },
+        { "name": "ingress.host", "valueRef": "exampleApp.host" },
+        { "name": "ingress.certificateArn", "valueRef": "exampleApp.certificateArn" },
         { "name": "metrics.enabled", "valueRef": "addons.observability" },
         { "name": "networkPolicy.albCidrs", "valueRef": "aws.publicSubnetCidrs" },
         { "name": "networkPolicy.databaseCidrs", "valueRef": "aws.databaseSubnetCidrs" },

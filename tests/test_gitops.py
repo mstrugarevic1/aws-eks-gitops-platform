@@ -206,6 +206,11 @@ class ConfigureValuesTest(unittest.TestCase):
             "node_role": "my-platform-dev-eks-node",
             "eso_arn": "arn:aws:iam::123456789012:role/eso",
             "grafana_arn": "arn:aws:iam::123456789012:role/grafana",
+            "external_dns_arn": "arn:aws:iam::123456789012:role/external-dns",
+            "zone_name": "example.com",
+            "zone_id": "Z123",
+            "app_host": "app.dev.example.com",
+            "certificate_arn": "arn:aws:acm:us-east-1:123456789012:certificate/abc",
             "alertmanager_arn": "arn:aws:iam::123456789012:role/alertmanager",
             "alerts_topic_arn": "arn:aws:sns:us-east-1:123456789012:my-platform-dev-alerts",
             "ecr_url": "123456789012.dkr.ecr.us-east-1.amazonaws.com/my-platform-dev/example-app",
@@ -224,6 +229,8 @@ class ConfigureValuesTest(unittest.TestCase):
         self.assertEqual(updated["exampleApp"]["image"]["repository"], outputs["ecr_url"])
         self.assertEqual(updated["exampleApp"]["secretManagerPath"], outputs["secret_path"])
         self.assertEqual(updated["exampleApp"]["databaseSecretArn"], outputs["db_secret_arn"])
+        self.assertEqual(updated["exampleApp"]["host"], outputs["app_host"])
+        self.assertEqual(updated["dns"]["zoneId"], outputs["zone_id"])
 
 
 class UnresolvedTest(unittest.TestCase):

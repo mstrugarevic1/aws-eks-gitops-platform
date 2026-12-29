@@ -113,3 +113,26 @@ output "rds_username" {
 output "client_vpn_endpoint_id" {
   value = try(module.client_vpn[0].endpoint_id, null)
 }
+
+output "hosted_zone_name" {
+  value = var.hosted_zone_name
+}
+
+output "hosted_zone_id" {
+  description = "The only zone external-dns may change."
+  value       = data.aws_route53_zone.this.zone_id
+}
+
+output "external_dns_role_arn" {
+  description = "Annotate the external-dns ServiceAccount with this role ARN."
+  value       = aws_iam_role.external_dns.arn
+}
+
+output "app_domain_name" {
+  value = var.app_domain_name
+}
+
+output "app_certificate_arn" {
+  description = "Validated ACM certificate for the ALB."
+  value       = aws_acm_certificate_validation.app.certificate_arn
+}

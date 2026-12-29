@@ -18,7 +18,7 @@ creating the matching `terraform/environments/<env>.tfvars` file.
 10. [Install ArgoCD](#10-install-argocd)
 11. [Configure GitOps Values](#11-configure-gitops-values)
 12. [Give ArgoCD Repository Access](#12-give-argocd-repository-access)
-13. [Set The Staging And Production Domain](#13-set-the-staging-and-production-domain)
+13. [DNS And HTTPS](#13-dns-and-https)
 14. [Apply The Root Application](#14-apply-the-root-application)
 15. [Expected Deployment Flow](#15-expected-deployment-flow)
 16. [Verify The Deployment](#16-verify-the-deployment)
@@ -220,6 +220,9 @@ ecr_force_delete         = true
 app_secret_recovery_days = 0
 
 alarm_email = ""
+
+hosted_zone_name = "example.com"
+app_domain_name  = "app.dev.example.com"
 ```
 
 `project` and `environment` form names such as `my-platform-dev` and
@@ -524,19 +527,23 @@ kubectl -n argocd get secret -l argocd.argoproj.io/secret-type=repository
 kubectl -n argocd logs deploy/argocd-repo-server --tail=50
 ```
 
-## 13. Set The Staging And Production Domain
+## 13. DNS And HTTPS
 
-Skip this step for `dev`, which uses the ALB hostname over HTTP.
+There is nothing to do by hand. Terraform requests an ACM certificate for
+`app_domain_name` and validates it through DNS. external-dns creates the record
+that points the name to the ALB, and the ALB redirects HTTP to HTTPS.
 
-In `gitops/apps/example-app/chart/values-<env>.yaml` set:
+The public hosted zone `hosted_zone_name` must already exist in the same AWS
+account, and the domain must use its name servers:
 
-- `ingress.host`: the domain name of the application
-- `ingress.certificateArn`: an ACM certificate for that name, in the same Region
-  as the cluster
+```bash
+aws route53 list-hosted-zones-by-name --dns-name <hosted_zone_name>
+dig +short NS <hosted_zone_name>
+```
 
-Commit and push the change. After the ALB exists, create a DNS record that points
-the host to the ALB hostname. [Step 16](#16-verify-the-deployment) shows how to
-read it.
+Terraform and external-dns only add records to the zone. external-dns removes only
+records that it created. If the certificate stays in `Pending validation`, the
+name servers do not match.
 
 ## 14. Apply The Root Application
 
@@ -615,21 +622,18 @@ kubectl get ingress -A
 node readiness, ArgoCD Applications, External Secrets, application Deployment,
 Service, optional Ingress, and observability pods/PVCs.
 
-Read the ALB hostname from the Ingress and call the application:
+Call the application:
 
 ```bash
-ALB_HOST="$(kubectl -n example-app get ingress dev-example-app-example-app \
-  -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')"
-curl -i "http://${ALB_HOST}/healthz"
-curl -i "http://${ALB_HOST}/readyz"
+APP_HOST="$(jq -r .exampleApp.host gitops/environments/dev/environment.json)"
+curl -i "https://${APP_HOST}/healthz"
+curl -i "https://${APP_HOST}/readyz"
 ```
 
-The Ingress name starts with the environment name. For `staging` and
-`production` the ALB accepts only the configured host:
+If the name does not resolve, check external-dns:
 
 ```bash
-curl -i https://<ingress.host>/healthz
-curl -i https://<ingress.host>/readyz
+kubectl -n kube-system logs deploy/external-dns --tail=50
 ```
 
 Open the ArgoCD UI at `https://localhost:8080` as `admin`. It uses a self-signed
@@ -747,8 +751,7 @@ needed:
 - [ ] GitOps changes under `gitops/` were committed and pushed.
 - [ ] The repository is public over HTTPS, or SSH access was registered with
       `make configure-argocd-repository ENV=dev SSH_KEY_FILE=...`.
-- [ ] For `staging` and `production`, `ingress.host` and
-      `ingress.certificateArn` are set and the DNS record points to the ALB.
+- [ ] The hosted zone exists and the domain uses its name servers.
 - [ ] `make apply-argocd-apps ENV=dev` applied the root Application.
 - [ ] `make verify ENV=dev` passes.
 - [ ] `/healthz` and `/readyz` return 200 through the ALB.

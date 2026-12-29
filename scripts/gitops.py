@@ -398,6 +398,24 @@ def addon_values(env):
                 }
             },
         },
+        "external-dns-values.yaml": {
+            "fullnameOverride": "external-dns",
+            "provider": {"name": "aws"},
+            "serviceAccount": {
+                "name": "external-dns",
+                "annotations": {"eks.amazonaws.com/role-arn": roles["externalDns"]},
+            },
+            "env": [{"name": "AWS_DEFAULT_REGION", "value": env["aws"]["region"]}],
+            "sources": ["ingress"],
+            "domainFilters": [env["dns"]["zoneName"]],
+            "extraArgs": [f"--zone-id-filter={env['dns']['zoneId']}"],
+            # Deletes records too, but only those it created: the owner ID is in a
+            # TXT record next to each one.
+            "policy": "sync",
+            "txtOwnerId": env["aws"]["clusterName"],
+            # Reacts at once, so records are gone before destroy removes external-dns.
+            "triggerLoopOnEvent": True,
+        },
         "external-secrets-values.yaml": {
             "installCRDs": True,
             "serviceAccount": {
@@ -454,6 +472,11 @@ def apply_outputs(env, outputs):
     env["aws"]["roles"]["externalSecrets"] = outputs["eso_arn"]
     env["aws"]["roles"]["grafanaCloudWatch"] = outputs["grafana_arn"]
     env["aws"]["roles"]["alertmanager"] = outputs["alertmanager_arn"]
+    env["aws"]["roles"]["externalDns"] = outputs["external_dns_arn"]
+    env["dns"]["zoneName"] = outputs["zone_name"]
+    env["dns"]["zoneId"] = outputs["zone_id"]
+    env["exampleApp"]["host"] = outputs["app_host"]
+    env["exampleApp"]["certificateArn"] = outputs["certificate_arn"]
     env["alerts"]["snsTopicArn"] = outputs["alerts_topic_arn"]
     env["exampleApp"]["image"]["repository"] = outputs["ecr_url"]
     env["exampleApp"]["secretManagerPath"] = outputs["secret_path"]
@@ -473,6 +496,11 @@ def configure_values(env_name):
         "node_role": terraform_output("node_role_name"),
         "eso_arn": terraform_output("eso_role_arn"),
         "grafana_arn": terraform_output("grafana_cloudwatch_role_arn"),
+        "external_dns_arn": terraform_output("external_dns_role_arn"),
+        "zone_name": terraform_output("hosted_zone_name"),
+        "zone_id": terraform_output("hosted_zone_id"),
+        "app_host": terraform_output("app_domain_name"),
+        "certificate_arn": terraform_output("app_certificate_arn"),
         "alertmanager_arn": terraform_output("alertmanager_role_arn"),
         "alerts_topic_arn": terraform_output("alerts_topic_arn"),
         "ecr_url": terraform_output("ecr_repository_url"),
@@ -504,6 +532,7 @@ def unresolved(value):
             "AWS_REGION",
             "VPC_ID",
             "CERTIFICATE_ID",
+            "HOSTED_ZONE_ID",
             "ECR_REPOSITORY_URL",
             "REPLACE_ME",
         )
@@ -550,6 +579,11 @@ def validate(env_name):
         "aws.roles.externalSecrets",
         "aws.roles.grafanaCloudWatch",
         "aws.roles.alertmanager",
+        "aws.roles.externalDns",
+        "dns.zoneName",
+        "dns.zoneId",
+        "exampleApp.host",
+        "exampleApp.certificateArn",
         "alerts.snsTopicArn",
         "namespaces.system",
         "namespaces.externalSecrets",
