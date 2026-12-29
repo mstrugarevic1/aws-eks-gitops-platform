@@ -115,6 +115,11 @@ def sync_policy(env, create_namespace=False, server_side_apply=False, respect_ig
     return policy
 
 
+def parameter_value(value):
+    # ArgoCD accepts only strings as Helm parameter values.
+    return str(value).lower() if isinstance(value, bool) else value
+
+
 def app_manifest(env, component):
     source = component["source"]
     namespace = env["namespaces"][component["namespaceKey"]]
@@ -136,7 +141,7 @@ def app_manifest(env, component):
     value_files = [repo_path(env, p) for p in component.get("valueFiles", [])]
     value_files += [nested_get(env, p) for p in component.get("valueFilesFromEnv", [])]
     parameters = [
-        {"name": p["name"], "value": nested_get(env, p["valueRef"])}
+        {"name": p["name"], "value": parameter_value(nested_get(env, p["valueRef"]))}
         for p in component.get("helmParametersFromEnv", [])
     ]
 
@@ -307,7 +312,9 @@ def addon_values(env):
         "grafana": {
             "serviceAccount": {
                 "annotations": {"eks.amazonaws.com/role-arn": roles["grafanaCloudWatch"]}
-            }
+            },
+            # Read by the CloudWatch datasource in grafana-datasources.yaml.
+            "env": {"AWS_REGION": env["aws"]["region"]},
         }
     }
     if env["alerts"]["email"]:
@@ -444,6 +451,22 @@ def unresolved(value):
     return False
 
 
+def references_env(env, other):
+    """Return the config paths that belong to another environment.
+
+    Matches the environment part only, so a project called "devops-platform" is
+    not mistaken for a reference to "dev".
+    """
+    found = []
+    if nested_get(env, "aws.clusterName").endswith(f"-{other}"):
+        found.append("aws.clusterName")
+    if f"/{other}/" in nested_get(env, "exampleApp.secretManagerPath"):
+        found.append("exampleApp.secretManagerPath")
+    if f"-{other}." in nested_get(env, "exampleApp.valuesFile"):
+        found.append("exampleApp.valuesFile")
+    return found
+
+
 def validate(env_name):
     errors = []
     env = env_config(env_name)
@@ -491,10 +514,8 @@ def validate(env_name):
 
     env_words = set(registered_envs()) | {"dev", "staging", "production"}
     for other in sorted(env_words - {env_name}):
-        for path in ("aws.clusterName", "exampleApp.secretManagerPath", "exampleApp.valuesFile"):
-            value = nested_get(env, path)
-            if other in value:
-                errors.append(f"{env_name} references {other}: {path}={value}")
+        for path in references_env(env, other):
+            errors.append(f"{env_name} references {other}: {path}={nested_get(env, path)}")
 
     if env_name == "production":
         if env["syncPolicy"].get("automated", {}).get("prune", False):

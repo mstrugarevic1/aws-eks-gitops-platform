@@ -23,4 +23,4 @@ data:
         type: cloudwatch
         jsonData:
           authType: default
-          defaultRegion: us-east-1
+          defaultRegion: ${AWS_REGION}
