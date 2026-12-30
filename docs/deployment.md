@@ -1,146 +1,143 @@
 # Deployment Guide
 
-- Warning: it costs money while it runs.
-- Warning: do not use the AWS root user.
+- [Run on kind](#run-on-kind): on your computer, free
+- [Set up AWS](#set-up-aws): once per account
+- [Daily work](#daily-work)
+- [VPN access](#vpn-access)
+- [Destroy](#destroy)
 
-## First setup
+## Run on kind
 
-1. Fork and clone this repository, and set `repoURL` in
-   `gitops/environments/dev/environment.json` to your fork.
-2. Log in to AWS as an admin and check the tools: `make prerequisites`
-3. Check that this AWS account has a public hosted zone for your domain, and see if it
-   already has a GitHub OIDC provider.
+You need Docker with about 8 GB of memory, `kind`, `kubectl`, `helm` and `yq`.
+
+1. Create the cluster and load the image.
 
    ```bash
-   aws route53 list-hosted-zones-by-name --dns-name example.com
-   aws iam list-open-id-connect-providers
+   kind create cluster --image kindest/node:v1.35.8
+   IMAGE="example-app:$(yq .exampleApp.image.tag gitops/platform/values.yaml)"
+   docker build -t "$IMAGE" app
+   kind load docker-image "$IMAGE"
    ```
 
-4. Create the IAM roles, and add `-var create_github_oidc_provider=false` if step 3
-   listed `token.actions.githubusercontent.com`.
+2. Start PostgreSQL. It takes the place of RDS.
 
    ```bash
+   kubectl create namespace postgres
+   kubectl -n postgres create secret generic postgres \
+     --from-literal=username=app --from-literal=password="$(openssl rand -hex 16)"
+   kubectl apply -f gitops/kind/postgres.yaml
+   ```
+
+3. Install ArgoCD and let it install the rest from `main` on GitHub.
+
+   ```bash
+   helm upgrade --install argocd argo-cd --repo https://argoproj.github.io/argo-helm \
+     --version 10.1.4 --namespace argocd --create-namespace \
+     --values gitops/argocd-values.yaml --wait
+   yq '.spec.source.helm.valuesObject = load("gitops/kind/values.yaml")' gitops/root.yaml |
+     kubectl apply -f -
+   ```
+
+4. Wait until all Applications are `Healthy`: `kubectl -n argocd get applications --watch`
+5. Open `http://localhost:8000`:
+   `kubectl -n example-app port-forward service/kind-example-app-example-app 8000:80`
+6. Delete the cluster at the end: `kind delete cluster`
+
+## Set up AWS
+
+- Warning: EKS, RDS, NAT, the load balancer and Client VPN cost money while they run.
+- Warning: do not use the AWS root user.
+
+You need `aws`, `terraform` and `gh`, admin access to the account, and a public Route 53
+zone for your domain in it.
+
+1. Fork and clone the repository, and set `repoURL` in `gitops/root.yaml` to your fork.
+2. Create the state bucket and the IAM roles. If the first command lists
+   `token.actions.githubusercontent.com`, add `-var create_github_oidc_provider=false`.
+
+   ```bash
+   aws iam list-open-id-connect-providers
    GITHUB_REPO="$(gh api 'repos/{owner}/{repo}/actions/oidc/customization/sub' \
      --jq '.sub_claim_prefix | ltrimstr("repo:")')"
    terraform -chdir=terraform/bootstrap init
    terraform -chdir=terraform/bootstrap apply -var github_repo="$GITHUB_REPO"
    ```
 
-5. Create `dev.tfvars` and set `aws_account_id`, `deployment_role_arn` (output
-   `terraform_deploy_role_arn` of step 4), the `client_vpn` certificates,
-   `hosted_zone_name` and `app_domain_name`.
+   Keep `terraform/bootstrap/dev.tfstate`. It is only on your computer.
+
+3. Create the certificates for the VPN outside this repository, and import them.
+
+   ```bash
+   git clone https://github.com/OpenVPN/easy-rsa.git ~/easy-rsa && cd ~/easy-rsa/easyrsa3
+   ./easyrsa init-pki
+   ./easyrsa build-ca nopass
+   ./easyrsa --san=DNS:server build-server-full server nopass
+   ./easyrsa build-client-full client nopass
+   aws acm import-certificate --certificate fileb://pki/issued/server.crt \
+     --private-key fileb://pki/private/server.key --certificate-chain fileb://pki/ca.crt
+   ```
+
+4. Copy the example and fill in the account ID, the deployment role, the certificate (the
+   same ARN for both VPN settings) and your domain.
 
    ```bash
    cp terraform/platform/dev.tfvars.example terraform/platform/dev.tfvars
    ```
 
-6. Create the AWS resources.
+5. In the GitHub settings, create the environments `dev` and `dev-apply`. Then set the
+   values, with the outputs of step 2.
 
    ```bash
-   make init
-   make plan
-   make apply
+   gh variable set AWS_REGION --body us-east-1
+   gh variable set TF_STATE_BUCKET --body "<state_bucket>"
+   gh variable set TF_PLAN_ROLE_ARN --body "<terraform_plan_role_arn>"
+   gh variable set TF_DEPLOY_ROLE_ARN --body "<terraform_deploy_role_arn>"
+   gh variable set AWS_ECR_PUSH_ROLE_ARN --env dev --body "<ecr_push_role_arn>"
+   gh variable set ECR_REPOSITORY_NAME --env dev --body my-platform-dev/example-app
+   gh secret set TFVARS < terraform/platform/dev.tfvars
    ```
 
-7. Connect `kubectl` and fill the application secret.
-
-   ```bash
-   make kubeconfig
-   make configure-app-secret
-   ```
-
-8. Start Docker, then build and push the first image.
-
-   ```bash
-   make build-app TAG=0.1.0
-   make set-image-tag TAG=0.1.0
-   ```
-
-9. Write the Terraform outputs to `gitops/` and push them to `main`.
-
-   ```bash
-   make configure-gitops-values
-   make gitops-validate
-   git add gitops/
-   git commit -m "Configure dev"
-   git push
-   ```
-
-10. Install ArgoCD: `make deploy-argocd`
-11. Only for a private repository with an SSH `repoURL`, give ArgoCD a deploy key:
-    `make configure-argocd-repository SSH_KEY_FILE=~/.ssh/argocd_deploy_key`
-12. Let ArgoCD install everything: `make apply-argocd-apps`
-13. In the GitHub settings, create the environments `dev` and `dev-apply`, and add
-    yourself as a required reviewer of `dev-apply`.
-14. Give GitHub Actions the role ARNs from the outputs of step 4.
-
-    ```bash
-    gh variable set AWS_ECR_PUSH_ROLE_ARN --env dev --body "<ecr_push_role_arn>"
-    gh variable set AWS_REGION --env dev --body us-east-1
-    gh variable set ECR_REPOSITORY_NAME --env dev --body my-platform-dev/example-app
-    gh variable set TF_PLAN_ROLE_ARN_DEV --body "<terraform_plan_role_arn>"
-    gh variable set TF_DEPLOY_ROLE_ARN_DEV --body "<terraform_deploy_role_arn>"
-    gh secret set TFVARS_DEV < terraform/platform/dev.tfvars
-    ```
+6. Start the deployment: `gh workflow run infrastructure.yml`
 
 ## Daily work
 
-- Application: change `app/` and merge a pull request.
-- AWS: change `terraform/`, merge a pull request and approve the apply in GitHub.
-- Cluster: change `gitops/`, run `make gitops-render` and `make check`, and merge a pull request.
-- After a change in `dev.tfvars`, update the GitHub secret:
-  `gh secret set TFVARS_DEV < terraform/platform/dev.tfvars`
-- Alert emails (not tested): set `alarm_email` in `dev.tfvars` and `alerts.email` in
-  `environment.json`, and never commit the address.
+- Application: change `app/` and merge. The new version is deployed without other steps.
+- Cluster: change `gitops/` and merge. ArgoCD applies it.
+- AWS: change `terraform/`, read the plan in the pull request, merge, and run
+  `gh workflow run infrastructure.yml`.
+- After a change in `dev.tfvars`: `gh secret set TFVARS < terraform/platform/dev.tfvars`
+- Alert emails: set `alarm_email` in `dev.tfvars`, deploy, and confirm the email from AWS.
+  Never commit the address.
 
-## Verify
+## VPN access
 
-1. Check everything: `make verify`
-2. Call the application.
-
-   ```bash
-   curl -i "https://$(jq -r .exampleApp.host gitops/environments/dev/environment.json)/readyz"
-   ```
-
-3. Print the ArgoCD password, then open `https://localhost:8080` as `admin`.
+1. Export the profile, and add the client certificate from the setup.
 
    ```bash
-   kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 --decode
-   kubectl -n argocd port-forward svc/argocd-server 8080:443
+   aws ec2 describe-client-vpn-endpoints --query 'ClientVpnEndpoints[].ClientVpnEndpointId'
+   aws ec2 export-client-vpn-client-configuration --client-vpn-endpoint-id "<id>" \
+     --output text > ~/client-vpn.ovpn
+   echo "cert $HOME/easy-rsa/easyrsa3/pki/issued/client.crt" >> ~/client-vpn.ovpn
+   echo "key $HOME/easy-rsa/easyrsa3/pki/private/client.key" >> ~/client-vpn.ovpn
    ```
 
+2. Open the profile in the AWS VPN Client and connect.
+3. Connect `kubectl`: `aws eks update-kubeconfig --name my-platform-dev --role-arn "<terraform_deploy_role_arn>"`
 4. Print the Grafana password, then open `http://localhost:3000` as `admin`.
 
    ```bash
    kubectl -n observability get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 --decode
-   kubectl -n observability port-forward svc/dev-observability-vm-stack-grafana 3000:80
+   kubectl -n observability port-forward service/dev-observability-vm-stack-grafana 3000:80
    ```
 
 ## Destroy
 
-- Warning: run `make destroy-gitops` before `make destroy`.
-- Warning: deleting the PVCs deletes all logs and metrics.
+- Warning: this deletes the database, all messages, logs and metrics.
+- Warning: do not run `terraform destroy` yourself. The workflow first removes the load
+  balancer, the volumes and the nodes that Terraform does not know.
 
-1. Turn off the GitHub workflows.
-
-   ```bash
-   gh variable delete TF_PLAN_ROLE_ARN_DEV
-   gh variable delete TF_DEPLOY_ROLE_ARN_DEV
-   gh variable delete AWS_ECR_PUSH_ROLE_ARN --env dev
-   gh secret delete TFVARS_DEV
-   ```
-
-2. Delete everything ArgoCD installed: `make destroy-gitops`
-3. If step 2 stops because PVCs remain, delete them: `kubectl -n observability delete pvc --all`
-4. Wait until `kubectl get pv` shows no volumes, then run `make destroy-gitops` again.
-5. Delete the AWS resources: `make destroy`
-6. Check that no load balancer, instance or volume of this project is left.
-
-   ```bash
-   aws elbv2 describe-load-balancers --query 'LoadBalancers[].LoadBalancerName'
-   aws ec2 describe-instances --query 'Reservations[].Instances[].[InstanceId,State.Name]'
-   aws ec2 describe-volumes --query 'Volumes[].[VolumeId,State,Size]'
-   ```
-
-7. Only if you will not deploy again, delete the Terraform state:
+1. Run `gh workflow run destroy.yml -f confirm=my-platform-dev`. If it fails, fix the
+   cause and run it again.
+2. Only if you will not deploy again, delete the state bucket and the roles:
    `terraform -chdir=terraform/bootstrap destroy`
+3. Delete the imported certificate in ACM. The Route 53 zone stays.
