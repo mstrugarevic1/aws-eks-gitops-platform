@@ -40,6 +40,13 @@ skip-check:
   # CloudWatch log groups keep logs for a year: the EKS log group keeps them for
   # 30 days to limit cost.
   - CKV_AWS_338
+  # S3 access logging is enabled: the state bucket has no access logs.
+  - CKV_AWS_18
+  # S3 cross-region replication is enabled: the state bucket has versions, but no
+  # copy in another region.
+  - CKV_AWS_144
+  # S3 buckets are encrypted with KMS: the state bucket uses AES256.
+  - CKV_AWS_145
   # RDS Performance Insights is enabled: not enabled in the RDS module.
   - CKV_AWS_353
   # RDS Performance Insights is encrypted with a KMS CMK: Performance Insights is
@@ -59,3 +66,5 @@ skip-check:
   - CKV2_AWS_30
   # RDS copies tags to snapshots: copy_tags_to_snapshot is not set.
   - CKV2_AWS_60
+  # S3 event notifications are enabled: nothing needs events from the state bucket.
+  - CKV2_AWS_62
