@@ -1,7 +1,7 @@
 replicaCount: 2
 
 # ArgoCD overrides repository and tag with Helm parameters taken from
-# gitops/environments/<env>/environment.json (exampleApp.image). These defaults
+# gitops/environments/dev/environment.json (exampleApp.image). These defaults
 # only exist so `helm lint` and `helm template` work without an environment.
 image:
   repository: "example-app"

@@ -43,7 +43,7 @@ done
 tf_output() {
   local name="$1" value
   if ! value="$(terraform -chdir="$tf_dir" output -raw "$name" 2>/dev/null)" || [ -z "$value" ]; then
-    echo "Terraform output '${name}' is not available. Run 'make apply ENV=${env}' first." >&2
+    echo "Terraform output '${name}' is not available. Run 'make apply' first." >&2
     exit 1
   fi
   printf '%s' "$value"

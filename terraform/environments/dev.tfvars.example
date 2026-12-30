@@ -57,8 +57,8 @@ rds_backup_retention_days = 3
 rds_username              = "app"
 rds_db_name               = "app"
 
-# Disposable dev defaults: cheap and easy to tear down. Use the staging or
-# production example values before storing anything you care about.
+# Disposable dev defaults: cheap and easy to tear down. Change them before
+# storing anything you care about.
 rds_multi_az            = false
 rds_deletion_protection = false
 rds_skip_final_snapshot = true

@@ -199,7 +199,7 @@ variable "rds_db_name" {
 
 variable "ecr_force_delete" {
   type        = bool
-  description = "Delete the ECR repository on destroy even if it still holds images. Convenient for disposable environments, unsafe for production."
+  description = "Delete the ECR repository on destroy even if it still holds images."
 }
 
 variable "app_secret_recovery_days" {

@@ -2,10 +2,6 @@ output "eks_cluster_name" {
   value = module.eks.cluster_name
 }
 
-output "eks_cluster_endpoint" {
-  value = module.eks.cluster_endpoint
-}
-
 output "rds_endpoint" {
   value     = module.rds.endpoint
   sensitive = true
@@ -13,10 +9,6 @@ output "rds_endpoint" {
 
 output "ecr_repository_url" {
   value = module.eks.ecr_repository_url
-}
-
-output "app_secret_arn" {
-  value = module.eks.app_secret_arn
 }
 
 output "rds_master_secret_arn" {
@@ -81,11 +73,6 @@ output "aws_region" {
 output "deployment_role_arn" {
   description = "Role that created the EKS cluster and has access to its Kubernetes API. Consumed by make kubeconfig."
   value       = var.deployment_role_arn
-}
-
-output "kubernetes_version" {
-  description = "EKS control plane version actually running."
-  value       = module.eks.kubernetes_version
 }
 
 output "app_secret_name" {

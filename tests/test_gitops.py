@@ -1,8 +1,7 @@
 """Tests for scripts/gitops.py.
 
 These run without AWS, without a cluster, and without writing to the repository:
-rendering to disk is covered by `make check`, which renders every environment and
-fails if the committed output changes.
+rendering to disk is covered by `make check` and CI.
 """
 
 import copy
@@ -17,9 +16,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import gitops  # noqa: E402
 
 
-def env_fixture(name="dev"):
-    """A real committed environment with placeholders resolved."""
-    env = copy.deepcopy(gitops.env_config(name))
+def env_fixture():
+    """The committed dev environment with placeholders resolved."""
+    env = copy.deepcopy(gitops.env_config("dev"))
     env["aws"]["accountId"] = "123456789012"
     env["aws"]["vpcId"] = "vpc-0123456789abcdef0"
     for role, arn in env["aws"]["roles"].items():
@@ -35,14 +34,9 @@ def component(name):
     raise AssertionError(f"no such component: {name}")
 
 
-class RegistryTest(unittest.TestCase):
-    def test_every_registered_environment_has_a_config(self):
-        for name in gitops.registered_envs():
-            self.assertIn("name", gitops.env_config(name))
-
-    def test_registered_environment_name_matches_directory(self):
-        for name in gitops.registered_envs():
-            self.assertEqual(gitops.env_config(name)["name"], name)
+class EnvConfigTest(unittest.TestCase):
+    def test_environment_name_matches_directory(self):
+        self.assertEqual(gitops.env_config("dev")["name"], "dev")
 
     def test_unknown_environment_fails_clearly(self):
         with self.assertRaises(SystemExit):
@@ -145,9 +139,8 @@ class ManifestTest(unittest.TestCase):
 
 class AlertsTest(unittest.TestCase):
     def test_alert_emails_are_off_by_default(self):
-        for name in gitops.registered_envs():
-            values = gitops.addon_values(gitops.env_config(name))["vm-stack-values.yaml"]
-            self.assertNotIn("alertmanager", values, name)
+        values = gitops.addon_values(gitops.env_config("dev"))["vm-stack-values.yaml"]
+        self.assertNotIn("alertmanager", values)
 
     def test_enabled_alert_emails_go_to_the_sns_topic(self):
         env = env_fixture()
@@ -176,9 +169,8 @@ class SecretTest(unittest.TestCase):
         self.assertEqual(password["remoteRef"]["key"], env["exampleApp"]["databaseSecretArn"])
 
     def test_secrets_manager_path_is_project_and_environment_scoped(self):
-        for name in gitops.registered_envs():
-            path = gitops.env_config(name)["exampleApp"]["secretManagerPath"]
-            self.assertTrue(path.endswith(f"/{name}/example-app"), path)
+        path = gitops.env_config("dev")["exampleApp"]["secretManagerPath"]
+        self.assertTrue(path.endswith("/dev/example-app"), path)
 
     def test_kubernetes_secret_name_matches_the_chart(self):
         env = env_fixture()
@@ -266,55 +258,23 @@ class UnresolvedTest(unittest.TestCase):
 class ValidationTest(unittest.TestCase):
     """validate() reads from disk, so these check the rules it enforces."""
 
-    def test_only_configured_environments_validate(self):
-        # An environment holds placeholders until `make configure-gitops-values`
+    def test_only_a_configured_environment_validates(self):
+        # environment.json holds placeholders until `make configure-gitops-values`
         # fills it. validate() must reject it until then.
-        for name in gitops.registered_envs():
-            with self.subTest(name):
-                if gitops.unresolved(gitops.env_config(name)):
-                    with self.assertRaises(SystemExit):
-                        gitops.validate(name)
-                else:
-                    gitops.validate(name)
-
-    def test_production_does_not_enable_automated_prune(self):
-        prune = gitops.env_config("production")["syncPolicy"]["automated"].get("prune", False)
-        self.assertFalse(prune)
-
-    def test_production_does_not_track_main(self):
-        self.assertNotEqual(gitops.env_config("production")["targetRevision"], "main")
-
-    def test_no_environment_references_another_environment(self):
-        others = set(gitops.registered_envs())
-        for name in gitops.registered_envs():
-            env = gitops.env_config(name)
-            for path in ("aws.clusterName", "exampleApp.secretManagerPath", "exampleApp.valuesFile"):
-                value = gitops.nested_get(env, path)
-                for other in others - {name}:
-                    self.assertNotIn(other, value, f"{name}: {path}={value}")
-
-    def test_project_name_may_contain_an_environment_name(self):
-        env = env_fixture("production")
-        env["aws"]["clusterName"] = "devops-platform-production"
-        env["exampleApp"]["secretManagerPath"] = "devops-platform/production/example-app"
-        self.assertEqual(gitops.references_env(env, "dev"), [])
-
-    def test_references_to_another_environment_are_found(self):
-        self.assertEqual(
-            gitops.references_env(env_fixture("dev"), "dev"),
-            ["aws.clusterName", "exampleApp.secretManagerPath", "exampleApp.valuesFile"],
-        )
+        if gitops.unresolved(gitops.env_config("dev")):
+            with self.assertRaises(SystemExit):
+                gitops.validate("dev")
+        else:
+            gitops.validate("dev")
 
     def test_image_tag_is_never_latest(self):
-        for name in gitops.registered_envs():
-            self.assertNotEqual(gitops.env_config(name)["exampleApp"]["image"]["tag"], "latest")
+        self.assertNotEqual(gitops.env_config("dev")["exampleApp"]["image"]["tag"], "latest")
 
     def test_duplicate_application_names_are_impossible(self):
-        for name in gitops.registered_envs():
-            env = gitops.env_config(name)
-            enabled = [c for c in gitops.components() if gitops.nested_get(env, c["enabledKey"])]
-            names = [gitops.app_name(env, c) for c in enabled]
-            self.assertEqual(len(names), len(set(names)), names)
+        env = gitops.env_config("dev")
+        enabled = [c for c in gitops.components() if gitops.nested_get(env, c["enabledKey"])]
+        names = [gitops.app_name(env, c) for c in enabled]
+        self.assertEqual(len(names), len(set(names)), names)
 
     def test_component_source_paths_exist(self):
         env = env_fixture()
@@ -324,10 +284,9 @@ class ValidationTest(unittest.TestCase):
                 self.assertTrue((gitops.ROOT / gitops.repo_path(env, source["path"])).exists(), item["name"])
 
     def test_env_helm_values_files_exist(self):
-        for name in gitops.registered_envs():
-            env = gitops.env_config(name)
-            values = gitops.ROOT / "gitops/apps/example-app/chart" / env["exampleApp"]["valuesFile"]
-            self.assertTrue(values.is_file(), str(values))
+        env = gitops.env_config("dev")
+        values = gitops.ROOT / "gitops/apps/example-app/chart" / env["exampleApp"]["valuesFile"]
+        self.assertTrue(values.is_file(), str(values))
 
     def test_invalid_value_path_raises(self):
         with self.assertRaises(KeyError):

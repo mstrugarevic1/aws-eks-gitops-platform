@@ -1,6 +1,0 @@
-# Production values. The image, the host and the certificate come from
-# gitops/environments/production/environment.json (exampleApp).
-
-config:
-  appEnv: "production"
-  logLevel: "INFO"
