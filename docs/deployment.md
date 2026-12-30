@@ -22,8 +22,8 @@
    ```bash
    GITHUB_REPO="$(gh api 'repos/{owner}/{repo}/actions/oidc/customization/sub' \
      --jq '.sub_claim_prefix | ltrimstr("repo:")')"
-   terraform -chdir=terraform/foundation init
-   terraform -chdir=terraform/foundation apply -state=dev.tfstate -var github_repo="$GITHUB_REPO"
+   terraform -chdir=terraform/bootstrap init
+   terraform -chdir=terraform/bootstrap apply -var github_repo="$GITHUB_REPO"
    ```
 
 5. Create `dev.tfvars` and set `aws_account_id`, `deployment_role_arn` (output
@@ -31,13 +31,12 @@
    `hosted_zone_name` and `app_domain_name`.
 
    ```bash
-   cp terraform/environments/dev.tfvars.example terraform/environments/dev.tfvars
+   cp terraform/platform/dev.tfvars.example terraform/platform/dev.tfvars
    ```
 
 6. Create the AWS resources.
 
    ```bash
-   make bootstrap
    make init
    make plan
    make apply
@@ -81,7 +80,7 @@
     gh variable set ECR_REPOSITORY_NAME --env dev --body my-platform-dev/example-app
     gh variable set TF_PLAN_ROLE_ARN_DEV --body "<terraform_plan_role_arn>"
     gh variable set TF_DEPLOY_ROLE_ARN_DEV --body "<terraform_deploy_role_arn>"
-    gh secret set TFVARS_DEV < terraform/environments/dev.tfvars
+    gh secret set TFVARS_DEV < terraform/platform/dev.tfvars
     ```
 
 ## Daily work
@@ -90,7 +89,7 @@
 - AWS: change `terraform/`, merge a pull request and approve the apply in GitHub.
 - Cluster: change `gitops/`, run `make gitops-render` and `make check`, and merge a pull request.
 - After a change in `dev.tfvars`, update the GitHub secret:
-  `gh secret set TFVARS_DEV < terraform/environments/dev.tfvars`
+  `gh secret set TFVARS_DEV < terraform/platform/dev.tfvars`
 - Alert emails (not tested): set `alarm_email` in `dev.tfvars` and `alerts.email` in
   `environment.json`, and never commit the address.
 
@@ -144,4 +143,4 @@
    ```
 
 7. Only if you will not deploy again, delete the Terraform state:
-   `./bootstrap/destroy-bootstrap.sh my-platform dev us-east-1 DELETE_TERRAFORM_BACKEND`
+   `terraform -chdir=terraform/bootstrap destroy`

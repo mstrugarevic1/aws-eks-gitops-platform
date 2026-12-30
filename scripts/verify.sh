@@ -13,7 +13,7 @@ if [ "$#" -ne 1 ]; then
 fi
 
 env="$1"
-tf_dir="terraform/stack"
+tf_dir="terraform/platform"
 # make sets this; the default covers running the script directly.
 export TF_DATA_DIR="${TF_DATA_DIR:-.terraform/${env}}"
 env_json="gitops/environments/${env}/environment.json"

@@ -6,15 +6,14 @@ AWS_REGION ?= us-east-1
 # Every other chart version lives in gitops/base/components.json.
 ARGOCD_CHART_VERSION ?= 10.1.4
 
-TF_DIR := terraform/stack
-TF_VARS := ../environments/$(ENV).tfvars
-BACKEND_CONFIG := ../../bootstrap/backend-$(ENV).hcl
+TF_DIR := terraform/platform
+TF_VARS := $(ENV).tfvars
 GITOPS_ENV_DIR := gitops/environments/$(ENV)
 
 # Relative to the Terraform root module.
 export TF_DATA_DIR := .terraform/$(ENV)
 
-.PHONY: prerequisites bootstrap init fmt fmt-check validate validate-offline plan apply destroy destroy-gitops clean check kubeconfig configure-app-secret configure-gitops-values set-image-tag build-app gitops-render gitops-validate deploy-argocd configure-argocd-repository apply-argocd-apps check-context verify render-charts
+.PHONY: prerequisites init fmt fmt-check validate validate-offline plan apply destroy destroy-gitops clean check kubeconfig configure-app-secret configure-gitops-values set-image-tag build-app gitops-render gitops-validate deploy-argocd configure-argocd-repository apply-argocd-apps check-context verify render-charts
 
 # Fails on the first missing tool instead of half way through a deploy.
 prerequisites:
@@ -33,11 +32,8 @@ prerequisites:
 	fi; \
 	test $$missing -eq 0
 
-bootstrap:
-	./bootstrap/bootstrap.sh $(PROJECT) $(ENV) $(AWS_REGION)
-
 init:
-	cd $(TF_DIR) && terraform init -backend-config=$(BACKEND_CONFIG)
+	cd $(TF_DIR) && terraform init -backend-config=bucket=$(STATE_BUCKET) -backend-config=region=$(AWS_REGION)
 
 fmt:
 	terraform fmt -recursive terraform
@@ -53,10 +49,10 @@ validate-offline: fmt-check
 	stack_data="$$(mktemp -d /tmp/tf-stack.XXXXXX)"; \
 	foundation_data="$$(mktemp -d /tmp/tf-foundation.XXXXXX)"; \
 	trap 'rm -rf "$$stack_data" "$$foundation_data"' EXIT; \
-	TF_DATA_DIR="$$stack_data" terraform -chdir=terraform/stack init -backend=false; \
-	TF_DATA_DIR="$$stack_data" terraform -chdir=terraform/stack validate; \
-	TF_DATA_DIR="$$foundation_data" terraform -chdir=terraform/foundation init -backend=false; \
-	TF_DATA_DIR="$$foundation_data" terraform -chdir=terraform/foundation validate
+	TF_DATA_DIR="$$stack_data" terraform -chdir=terraform/platform init -backend=false; \
+	TF_DATA_DIR="$$stack_data" terraform -chdir=terraform/platform validate; \
+	TF_DATA_DIR="$$foundation_data" terraform -chdir=terraform/bootstrap init -backend=false; \
+	TF_DATA_DIR="$$foundation_data" terraform -chdir=terraform/bootstrap validate
 
 plan:
 	cd $(TF_DIR) && terraform plan -var-file=$(TF_VARS)
@@ -84,7 +80,7 @@ check: fmt-check
 	@cmp -s /tmp/gitops-render-1 /tmp/gitops-render-2 || { echo "gitops render is not deterministic"; exit 1; }
 	python3 -m unittest discover -s tests -q
 	python3 scripts/check-doc-links.py
-	shellcheck bootstrap/*.sh scripts/*.sh
+	shellcheck scripts/*.sh
 	helm lint gitops/apps/example-app/chart
 	helm template example-app gitops/apps/example-app/chart \
 		--values gitops/apps/example-app/chart/values-$(ENV).yaml >/dev/null
@@ -129,7 +125,7 @@ deploy-argocd: check-context
 	helm upgrade --install argocd argo/argo-cd \
 		--version $(ARGOCD_CHART_VERSION) \
 		--namespace argocd --create-namespace \
-		--values bootstrap/argocd-values.yaml
+		--values gitops/argocd-values.yaml
 
 # Registers the Git repository ArgoCD pulls from. SSH_KEY_FILE is a path to a
 # private deploy key; it is read by kubectl and never written into the repo.

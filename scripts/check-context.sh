@@ -14,7 +14,7 @@ env="$1"
 # make sets this; the default covers running the script directly.
 export TF_DATA_DIR="${TF_DATA_DIR:-.terraform/${env}}"
 
-if ! cluster="$(terraform -chdir=terraform/stack output -raw eks_cluster_name 2>/dev/null)" || [ -z "$cluster" ]; then
+if ! cluster="$(terraform -chdir=terraform/platform output -raw eks_cluster_name 2>/dev/null)" || [ -z "$cluster" ]; then
   echo "Terraform output 'eks_cluster_name' is not available. Run 'make init' first." >&2
   exit 1
 fi

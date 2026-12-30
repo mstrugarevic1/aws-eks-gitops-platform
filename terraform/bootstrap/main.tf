@@ -1,6 +1,6 @@
-# One-time trust anchor for GitHub Actions. Apply this locally with admin
-# credentials. It creates the role that pushes app images, and the roles that
-# plan and apply terraform/stack (terraform-roles.tf).
+# Run once per AWS account, on your computer, with admin credentials. It creates
+# the state bucket (state.tf), the trust in GitHub and the role that pushes app
+# images (this file), and the roles for terraform/platform (roles.tf).
 
 data "tls_certificate" "github" {
   url = "https://token.actions.githubusercontent.com"

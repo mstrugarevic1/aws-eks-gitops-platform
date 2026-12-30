@@ -35,7 +35,7 @@ variable "role_name" {
 
 variable "stack_name" {
   type        = string
-  description = "\"<project>-<environment>\" of terraform/stack. The deployment role may only manage IAM resources with this prefix."
+  description = "\"<project>-<environment>\" of terraform/platform. The deployment role may only manage IAM resources with this prefix."
   default     = "my-platform-dev"
 }
 
@@ -47,7 +47,7 @@ variable "plan_role_name" {
 
 variable "deploy_role_name" {
   type        = string
-  description = "Name of the role that applies terraform/stack. Must not start with stack_name."
+  description = "Name of the role that applies terraform/platform. Must not start with stack_name."
   default     = "platform-terraform-deploy"
 }
 

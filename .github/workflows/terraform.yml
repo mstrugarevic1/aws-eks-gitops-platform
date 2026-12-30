@@ -5,10 +5,10 @@ name: Terraform
 # are skipped.
 on:
   pull_request:
-    paths: ["terraform/stack/**", "terraform/modules/**", ".github/workflows/terraform.yml"]
+    paths: ["terraform/platform/**", "terraform/modules/**", ".github/workflows/terraform.yml"]
   push:
     branches: ["main"]
-    paths: ["terraform/stack/**", "terraform/modules/**", ".github/workflows/terraform.yml"]
+    paths: ["terraform/platform/**", "terraform/modules/**", ".github/workflows/terraform.yml"]
   workflow_dispatch:
 
 permissions:
@@ -106,4 +106,4 @@ jobs:
           }
 
       - name: Apply
-        run: terraform -chdir=terraform/stack apply tfplan
+        run: terraform -chdir=terraform/platform apply tfplan

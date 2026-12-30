@@ -25,10 +25,10 @@ jobs:
 
       # -backend=false keeps this offline: no S3 bucket, no AWS credentials.
       - name: terraform init
-        run: terraform -chdir=terraform/stack init -backend=false
+        run: terraform -chdir=terraform/platform init -backend=false
 
       - name: terraform validate
-        run: terraform -chdir=terraform/stack validate
+        run: terraform -chdir=terraform/platform validate
 
       - uses: terraform-linters/setup-tflint@v6
         with:
@@ -39,7 +39,7 @@ jobs:
           tflint --init
           tflint --recursive --minimum-failure-severity=error
 
-  terraform-foundation:
+  terraform-bootstrap:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,9 +48,9 @@ jobs:
           terraform_version: "1.15.8"
           terraform_wrapper: false
       - name: terraform init
-        run: terraform -chdir=terraform/foundation init -backend=false
+        run: terraform -chdir=terraform/bootstrap init -backend=false
       - name: terraform validate
-        run: terraform -chdir=terraform/foundation validate
+        run: terraform -chdir=terraform/bootstrap validate
 
   # Checkov only. Trivy config scanning would report most of the same findings
   # a second time under different IDs.
@@ -70,12 +70,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: shellcheck
-        run: shellcheck bootstrap/*.sh scripts/*.sh
+        run: shellcheck scripts/*.sh
       - name: shfmt
         run: |
           curl -fsSL -o /tmp/shfmt https://github.com/mvdan/sh/releases/download/v3.10.0/shfmt_v3.10.0_linux_amd64
           chmod +x /tmp/shfmt
-          /tmp/shfmt -d -i 2 -ci bootstrap/*.sh scripts/*.sh
+          /tmp/shfmt -d -i 2 -ci scripts/*.sh
 
   python:
     runs-on: ubuntu-latest

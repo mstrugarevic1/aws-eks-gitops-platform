@@ -66,7 +66,7 @@ jobs:
         if: vars.AWS_ECR_PUSH_ROLE_ARN == ''
         run: echo "AWS_ECR_PUSH_ROLE_ARN is not set in the dev environment. Nothing was pushed." >> "$GITHUB_STEP_SUMMARY"
 
-      # Role created by terraform/foundation. Its ARN is a variable, not a
+      # Role created by terraform/bootstrap. Its ARN is a variable, not a
       # secret: it is not a credential on its own.
       - uses: aws-actions/configure-aws-credentials@v6
         if: vars.AWS_ECR_PUSH_ROLE_ARN != ''

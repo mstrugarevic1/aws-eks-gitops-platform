@@ -20,7 +20,7 @@ provider "aws" {
     tags = {
       Project   = "platform"
       ManagedBy = "terraform"
-      Layer     = "foundation"
+      Layer     = "bootstrap"
     }
   }
 }

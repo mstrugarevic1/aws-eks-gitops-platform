@@ -1,4 +1,4 @@
-# Roles that GitHub Actions uses to plan and apply terraform/stack.
+# Roles that GitHub Actions uses to plan and apply terraform/platform.
 
 # Plan runs on pull requests and on main, and can only read. GitHub gives no OIDC
 # token to pull requests from forks.

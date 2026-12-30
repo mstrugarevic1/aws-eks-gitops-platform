@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPONENTS_FILE = ROOT / "gitops/base/components.json"
-TF_DIR = ROOT / "terraform/stack"
+TF_DIR = ROOT / "terraform/platform"
 # Rendered by External Secrets in the cluster, from the keys of the target Secret.
 DATABASE_URL_TEMPLATE = (
     "postgresql://{{ .DB_USER | urlquery }}:{{ .DB_PASSWORD | urlquery }}"

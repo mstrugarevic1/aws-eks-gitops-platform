@@ -16,10 +16,10 @@ if [ "$#" -ne 1 ]; then
 fi
 
 env="$1"
-tf_dir="terraform/stack"
+tf_dir="terraform/platform"
 # make sets this; the default covers running the script directly.
 export TF_DATA_DIR="${TF_DATA_DIR:-.terraform/${env}}"
-tf_vars="terraform/environments/${env}.tfvars"
+tf_vars="terraform/platform/${env}.tfvars"
 
 if [ ! -d "$tf_dir" ]; then
   echo "No such Terraform stack: ${tf_dir}" >&2
