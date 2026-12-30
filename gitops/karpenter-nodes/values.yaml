@@ -1,0 +1,3 @@
+# Set by gitops/platform/templates/karpenter-nodes.yaml.
+clusterName: ""
+nodeRoleName: ""

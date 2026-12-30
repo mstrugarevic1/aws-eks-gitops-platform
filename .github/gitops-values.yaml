@@ -1,0 +1,31 @@
+# Invented values in the shape of the gitops_values output of terraform/platform.
+# The Checks workflow renders all charts with them.
+environment: dev
+aws:
+  region: us-east-1
+  clusterName: my-platform-dev
+  vpcId: vpc-11111111111111111
+  nodeRoleName: my-platform-dev-eks-node
+  publicSubnetCidrs: [10.10.1.0/24, 10.10.2.0/24]
+  databaseSubnetCidrs: [10.10.21.0/24, 10.10.22.0/24]
+  certificateArn: arn:aws:acm:us-east-1:111111111111:certificate/example
+  hostedZoneName: example.com
+  hostedZoneId: Z1111111111111
+  alertEmails: true
+  alertsTopicArn: arn:aws:sns:us-east-1:111111111111:my-platform-dev-alerts
+  roles:
+    alertmanager: arn:aws:iam::111111111111:role/my-platform-dev-alertmanager
+    awsLoadBalancerController: arn:aws:iam::111111111111:role/my-platform-dev-alb-controller
+    externalDns: arn:aws:iam::111111111111:role/my-platform-dev-external-dns
+    externalSecrets: arn:aws:iam::111111111111:role/my-platform-dev-external-secrets
+    grafanaCloudWatch: arn:aws:iam::111111111111:role/my-platform-dev-grafana-cloudwatch
+    karpenter: arn:aws:iam::111111111111:role/my-platform-dev-karpenter
+database:
+  secret: arn:aws:secretsmanager:us-east-1:111111111111:secret:rds!db-example
+  host: my-platform-dev.example.us-east-1.rds.amazonaws.com
+  port: 5432
+  name: app
+exampleApp:
+  host: app.dev.example.com
+  image:
+    repository: 111111111111.dkr.ecr.us-east-1.amazonaws.com/my-platform-dev/example-app

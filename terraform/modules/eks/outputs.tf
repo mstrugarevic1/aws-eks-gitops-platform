@@ -18,18 +18,6 @@ output "ecr_repository_url" {
   value = aws_ecr_repository.app.repository_url
 }
 
-output "app_secret_arn" {
-  value = aws_secretsmanager_secret.app.arn
-}
-
-output "app_secret_name" {
-  value = aws_secretsmanager_secret.app.name
-}
-
-output "ecr_repository_name" {
-  value = aws_ecr_repository.app.name
-}
-
 output "node_role_arn" {
   value = aws_iam_role.node.arn
 }

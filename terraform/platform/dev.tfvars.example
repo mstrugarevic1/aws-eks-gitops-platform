@@ -1,8 +1,7 @@
 # Copy to dev.tfvars and edit. *.tfvars files are gitignored.
 #
-# project must match PROJECT in the Makefile: AWS resource names, the ECR
-# repository and the Secrets Manager path are all derived from
-# "<project>-<environment>" and "<project>/<environment>".
+# All AWS resource names start with "<project>-<environment>". It must be the same
+# as stack_name in terraform/bootstrap.
 
 project     = "my-platform"
 environment = "dev"
@@ -63,13 +62,11 @@ rds_multi_az            = false
 rds_deletion_protection = false
 rds_skip_final_snapshot = true
 
-# Disposable defaults: destroy removes the ECR repository even if it still holds
-# images, and deletes the application secret immediately instead of keeping a
-# recovery window (which would block recreating it under the same name).
-ecr_force_delete         = true
-app_secret_recovery_days = 0
+# Disposable default: destroy removes the ECR repository even if it still holds
+# images.
+ecr_force_delete = true
 
-# Email for CloudWatch alarm notifications. Leave empty to skip the subscription.
+# Email for CloudWatch alarms and Alertmanager alerts. Leave empty for no emails.
 alarm_email = ""
 
 # Existing public hosted zone in this AWS account, and the application's name in it.

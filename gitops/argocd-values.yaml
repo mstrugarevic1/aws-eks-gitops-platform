@@ -1,8 +1,5 @@
-# Minimal Helm values for bootstrapping ArgoCD.
-#
-# ArgoCD is installed outside GitOps because it must exist before it can
-# reconcile this repository. After this bootstrap step, ArgoCD manages the
-# Kubernetes add-ons and workloads defined under gitops/.
+# Values for the ArgoCD chart. ArgoCD is the only thing in the cluster that is
+# installed with Helm and not from Git.
 
 configs:
   cm:

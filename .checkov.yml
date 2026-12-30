@@ -28,9 +28,6 @@ skip-check:
   # ECR repositories are encrypted with KMS: the repository uses the default
   # AES256 encryption.
   - CKV_AWS_136
-  # Secrets Manager secret uses a KMS CMK: the application secret uses the
-  # AWS-managed key.
-  - CKV_AWS_149
   # CloudWatch log groups are encrypted with KMS: the EKS log group uses the
   # default CloudWatch encryption.
   - CKV_AWS_158
@@ -60,8 +57,5 @@ skip-check:
   # RDS Postgres query logging is enabled: the instance uses the default parameter
   # group, which does not enable query logging.
   - CKV2_AWS_30
-  # Secrets Manager automatic rotation is enabled: the application secret is
-  # filled by scripts/configure-app-secret.sh and has no rotation.
-  - CKV2_AWS_57
   # RDS copies tags to snapshots: copy_tags_to_snapshot is not set.
   - CKV2_AWS_60

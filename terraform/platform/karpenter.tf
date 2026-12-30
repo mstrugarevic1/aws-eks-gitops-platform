@@ -32,7 +32,7 @@ resource "aws_iam_role" "karpenter" {
 }
 
 # Policies from the official CloudFormation template of this Karpenter version.
-# Keep them aligned with the chart version in gitops/base/components.json.
+# Keep them aligned with the chart version in gitops/platform/templates/karpenter.yaml.
 resource "aws_iam_policy" "karpenter" {
   for_each = toset(["nodes", "integration"])
 

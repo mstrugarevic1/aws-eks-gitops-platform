@@ -2,11 +2,6 @@ locals {
   # Every AWS resource name in this environment derives from this prefix.
   name = "${var.project}-${var.environment}"
 
-  # Secrets Manager path for the example application secret. The same value is
-  # written into gitops/environments/dev/environment.json as
-  # exampleApp.secretManagerPath, so ExternalSecret and Terraform always agree.
-  app_secret_name = "${var.project}/${var.environment}/example-app"
-
   # ECR repository for the example application image.
   ecr_repository_name = "${local.name}/example-app"
 }
@@ -24,23 +19,21 @@ module "network" {
 }
 
 module "eks" {
-  source                   = "../modules/eks"
-  name                     = local.name
-  kubernetes_version       = var.kubernetes_version
-  private_subnet_ids       = module.network.private_subnet_ids
-  node_instance_types      = var.node_instance_types
-  node_desired_size        = var.node_desired_size
-  node_min_size            = var.node_min_size
-  node_max_size            = var.node_max_size
-  endpoint_public_access   = var.eks_endpoint_public_access
-  public_access_cidrs      = var.eks_public_access_cidrs
-  ecr_repository_name      = local.ecr_repository_name
-  ecr_force_delete         = var.ecr_force_delete
-  app_secret_name          = local.app_secret_name
-  app_secret_recovery_days = var.app_secret_recovery_days
-  admin_role_arns          = var.cluster_admin_role_arns
-  viewer_role_arns         = var.cluster_viewer_role_arns
-  addon_versions           = var.eks_addon_versions
+  source                 = "../modules/eks"
+  name                   = local.name
+  kubernetes_version     = var.kubernetes_version
+  private_subnet_ids     = module.network.private_subnet_ids
+  node_instance_types    = var.node_instance_types
+  node_desired_size      = var.node_desired_size
+  node_min_size          = var.node_min_size
+  node_max_size          = var.node_max_size
+  endpoint_public_access = var.eks_endpoint_public_access
+  public_access_cidrs    = var.eks_public_access_cidrs
+  ecr_repository_name    = local.ecr_repository_name
+  ecr_force_delete       = var.ecr_force_delete
+  admin_role_arns        = var.cluster_admin_role_arns
+  viewer_role_arns       = var.cluster_viewer_role_arns
+  addon_versions         = var.eks_addon_versions
 }
 
 check "kube_proxy_version" {
@@ -74,9 +67,8 @@ module "client_vpn" {
 }
 
 # RDS generates and stores the master password in Secrets Manager, so no
-# password is passed in or kept in Terraform state. External Secrets reads it
-# directly from that managed secret. The application secret is created empty here
-# and filled by `make configure-app-secret`.
+# password is passed in or kept in Terraform state. External Secrets reads the
+# username and password directly from that secret.
 
 module "rds" {
   source                      = "../modules/rds"
@@ -107,8 +99,7 @@ resource "aws_security_group_rule" "client_vpn_to_eks_api" {
   description              = "Client VPN access to the private EKS API"
 }
 
-# IRSA role for the External Secrets Operator to read the app secret and the
-# RDS-managed master password.
+# IRSA role for the External Secrets Operator to read the RDS secret.
 data "aws_iam_policy_document" "eso_assume" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -140,12 +131,12 @@ resource "aws_iam_role" "eso" {
 data "aws_iam_policy_document" "eso" {
   statement {
     actions   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
-    resources = [module.eks.app_secret_arn, module.rds.master_user_secret_arn]
+    resources = [module.rds.master_user_secret_arn]
   }
 }
 
 resource "aws_iam_role_policy" "eso" {
-  name   = "read-app-secret"
+  name   = "read-database-secret"
   role   = aws_iam_role.eso.id
   policy = data.aws_iam_policy_document.eso.json
 }
@@ -153,7 +144,7 @@ resource "aws_iam_role_policy" "eso" {
 resource "aws_iam_policy" "alb_controller" {
   name = "${local.name}-alb-controller"
   # Keep this policy aligned with the AWS Load Balancer Controller chart version
-  # in gitops/base/components.json.
+  # in gitops/platform/templates.
   policy = file("${path.module}/policies/aws-load-balancer-controller-v3.4.2.json")
 }
 

@@ -1,0 +1,53 @@
+{{- if .Values.awsLoadBalancerController.enabled }}
+# Keep the policy in terraform/platform/policies aligned with this version.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ .Values.environment }}-aws-load-balancer-controller
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    {{- include "platform.syncPolicy" . | nindent 4 }}
+    syncOptions:
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+  # The controller writes its own webhook certificate.
+  ignoreDifferences:
+    - kind: Secret
+      name: aws-load-balancer-tls
+      jsonPointers:
+        - /data
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+      name: aws-load-balancer-webhook
+      jqPathExpressions:
+        - .webhooks[]?.clientConfig.caBundle
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      name: aws-load-balancer-webhook
+      jqPathExpressions:
+        - .webhooks[]?.clientConfig.caBundle
+  source:
+    repoURL: https://aws.github.io/eks-charts
+    chart: aws-load-balancer-controller
+    targetRevision: 3.4.2
+    helm:
+      valuesObject:
+        fullnameOverride: aws-load-balancer-controller
+        clusterName: {{ .Values.aws.clusterName }}
+        region: {{ .Values.aws.region }}
+        vpcId: {{ .Values.aws.vpcId }}
+        serviceAccount:
+          create: true
+          name: aws-load-balancer-controller
+          annotations:
+            eks.amazonaws.com/role-arn: {{ .Values.aws.roles.awsLoadBalancerController }}
+{{- end }}

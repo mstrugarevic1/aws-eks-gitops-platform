@@ -1,6 +1,6 @@
 variable "project" {
   type        = string
-  description = "Short project slug used for AWS resource names. Must match PROJECT in the Makefile."
+  description = "Short project slug used for AWS resource names."
 }
 
 variable "environment" {
@@ -172,7 +172,7 @@ variable "rds_skip_final_snapshot" {
 
 variable "alarm_email" {
   type        = string
-  description = "Email address to notify on CloudWatch alarms. Leave empty to skip the email subscription. Sensitive because plans are public in GitHub Actions."
+  description = "Email address for CloudWatch alarms and Alertmanager alerts. Leave empty for no emails. Sensitive because plans are public in GitHub Actions."
   sensitive   = true
 }
 
@@ -184,7 +184,7 @@ variable "tags" {
 
 variable "kubernetes_version" {
   type        = string
-  description = "EKS Kubernetes control plane version. Check that the Karpenter version in gitops/base/components.json supports it."
+  description = "EKS Kubernetes control plane version. Check that the Karpenter version in gitops/platform/templates/karpenter.yaml supports it."
 }
 
 variable "node_instance_types" {
@@ -200,11 +200,6 @@ variable "rds_db_name" {
 variable "ecr_force_delete" {
   type        = bool
   description = "Delete the ECR repository on destroy even if it still holds images."
-}
-
-variable "app_secret_recovery_days" {
-  type        = number
-  description = "Secrets Manager recovery window for the application secret. 0 deletes immediately for disposable environments; 7-30 keeps a recovery window."
 }
 
 variable "cluster_admin_role_arns" {

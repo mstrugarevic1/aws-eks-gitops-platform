@@ -1,0 +1,70 @@
+replicaCount: 2
+
+# gitops/platform/templates/example-app.yaml sets the image, the host, the
+# certificate and the CIDRs.
+image:
+  repository: "example-app"
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  annotations: {}
+  automountServiceAccountToken: false
+
+# Consumed by app/main.py. PORT is not listed here: it is rendered from
+# service.targetPort so the container port and the app agree by construction.
+config:
+  appEnv: "dev"
+  logLevel: "INFO"
+
+# The ExternalSecret in gitops/external-secrets creates this Secret.
+secret:
+  name: example-app
+
+service:
+  port: 80
+  targetPort: 8000
+
+ingress:
+  enabled: true
+  className: alb
+  host: ""
+  certificateArn: ""
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}]'
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+# Keep at most one pod down during voluntary disruptions (node drains, upgrades,
+# Karpenter consolidation). maxUnavailable pairs better with the HPA than a
+# fixed minAvailable, which can block scale-down.
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+
+# Without the CIDRs the ALB and the database are blocked, not open.
+networkPolicy:
+  enabled: true
+  albCidrs: []
+  databaseCidrs: []
+  metricsNamespace: observability
+
+metrics:
+  enabled: true
+  path: /metrics

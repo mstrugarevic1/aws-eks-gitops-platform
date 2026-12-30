@@ -1,0 +1,51 @@
+# Set enabled to false to turn a component off.
+karpenter:
+  enabled: true
+karpenterNodes:
+  enabled: true
+metricsServer:
+  enabled: true
+  values: {}
+awsLoadBalancerController:
+  enabled: true
+externalDns:
+  enabled: true
+externalSecrets:
+  enabled: true
+externalSecretsManifests:
+  enabled: true
+  # Empty means AWS Secrets Manager.
+  provider: {}
+reloader:
+  enabled: true
+vmStack:
+  enabled: true
+  # Used instead of the AWS settings of Grafana and Alertmanager.
+  values: {}
+loki:
+  enabled: true
+  values: {}
+alloy:
+  enabled: true
+observabilityManifests:
+  enabled: true
+exampleApp:
+  enabled: true
+  image:
+    # The Application workflow writes this tag.
+    tag: sha-8f856ba91110
+
+environment: dev
+
+# Set by gitops/root.yaml.
+repoURL: ""
+targetRevision: ""
+
+# Everything below comes from the gitops_values output of terraform/platform, and
+# from values-kind.yaml on kind. It is not in Git, because it changes with every
+# AWS account.
+aws:
+  roles: {}
+  publicSubnetCidrs: []
+  databaseSubnetCidrs: []
+database: {}
