@@ -18,7 +18,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U app" --health-interval 2s --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Test
+        working-directory: app
+        env:
+          DATABASE_URL: postgresql://app:test@localhost:5432/app
+        run: |
+          pip install -r requirements.txt
+          python -m unittest -v
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     # No environment on pull requests, so they never see the AWS role.
     environment: ${{ github.ref == 'refs/heads/main' && 'dev' || '' }}
