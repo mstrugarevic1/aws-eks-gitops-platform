@@ -1,0 +1,79 @@
+# Values for a local kind cluster, in place of the gitops_values output of
+# terraform/platform. Everything that needs AWS is off.
+environment: kind
+
+karpenter:
+  enabled: false
+karpenterNodes:
+  enabled: false
+awsLoadBalancerController:
+  enabled: false
+externalDns:
+  enabled: false
+
+exampleApp:
+  image:
+    # Built on the computer and loaded with "kind load docker-image".
+    repository: example-app
+database:
+  # Name of the Kubernetes Secret, see postgres.yaml.
+  secret: postgres
+  host: postgres.postgres.svc.cluster.local
+  port: 5432
+  name: app
+aws:
+  # PostgreSQL is a pod here, so the application may reach the pod network.
+  databaseSubnetCidrs: [10.244.0.0/16]
+
+externalSecretsManifests:
+  # A Kubernetes Secret instead of AWS Secrets Manager.
+  provider:
+    kubernetes:
+      remoteNamespace: postgres
+      server:
+        caProvider:
+          type: ConfigMap
+          name: kube-root-ca.crt
+          key: ca.crt
+          namespace: external-secrets
+      auth:
+        serviceAccount:
+          name: external-secrets
+          namespace: external-secrets
+
+metricsServer:
+  values:
+    # The kubelet of kind has a self-signed certificate.
+    args: [--kubelet-insecure-tls]
+loki:
+  values:
+    singleBinary:
+      persistence:
+        size: 1Gi
+      resources:
+        requests: {cpu: 50m, memory: 128Mi}
+vmStack:
+  values:
+    grafana:
+      resources:
+        requests: {cpu: 50m, memory: 128Mi}
+    vmsingle:
+      spec:
+        resources:
+          requests: {cpu: 50m, memory: 128Mi}
+        storage:
+          resources:
+            requests:
+              storage: 1Gi
+    vmagent:
+      spec:
+        resources:
+          requests: {cpu: 50m, memory: 64Mi}
+    vmalert:
+      spec:
+        resources:
+          requests: {cpu: 20m, memory: 32Mi}
+    alertmanager:
+      spec:
+        resources:
+          requests: {cpu: 20m, memory: 32Mi}

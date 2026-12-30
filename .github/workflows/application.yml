@@ -123,7 +123,8 @@ jobs:
         env:
           TAG: ${{ needs.build.outputs.tag }}
         run: |
-          yq -i '.exampleApp.image.tag = strenv(TAG)' gitops/platform/values.yaml
+          sed -i "s/^    tag: sha-.*/    tag: $TAG/" gitops/platform/values.yaml
+          yq -e '.exampleApp.image.tag == strenv(TAG)' gitops/platform/values.yaml
           if git diff --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
