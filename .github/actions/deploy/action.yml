@@ -1,0 +1,47 @@
+name: Deploy the platform
+description: Install ArgoCD, apply the root Application and wait until everything is healthy
+
+inputs:
+  values:
+    description: YAML or JSON file with the values for gitops/platform that are not in values.yaml
+    required: true
+  revision:
+    description: Branch or commit that ArgoCD follows
+    default: main
+
+runs:
+  using: composite
+  steps:
+    - name: Install or update ArgoCD
+      shell: bash
+      run: |
+        helm upgrade --install argocd argo-cd \
+          --repo https://argoproj.github.io/argo-helm --version 10.1.4 \
+          --namespace argocd --create-namespace \
+          --values gitops/argocd-values.yaml --wait --timeout 10m
+
+    - name: Apply the root Application
+      shell: bash
+      env:
+        VALUES: ${{ inputs.values }}
+        REVISION: ${{ inputs.revision }}
+      run: |
+        yq '.spec.source.targetRevision = strenv(REVISION)
+          | .spec.source.helm.valuesObject = load(strenv(VALUES))' gitops/root.yaml | kubectl apply -f -
+
+    # The root Application finishes only when every wave is healthy.
+    - name: Wait for all Applications
+      shell: bash
+      run: |
+        kubectl -n argocd wait application root --for=jsonpath='{.status.operationState.phase}'=Succeeded --timeout=40m
+        kubectl -n argocd wait applications --all --for=jsonpath='{.status.sync.status}'=Synced --timeout=10m
+        kubectl -n argocd wait applications --all --for=jsonpath='{.status.health.status}'=Healthy --timeout=10m
+        kubectl -n argocd get applications
+
+    - name: Show what is wrong
+      if: failure()
+      shell: bash
+      run: |
+        kubectl -n argocd get applications
+        kubectl -n argocd get applications -o json | jq '.items[] | select(.status.health.status != "Healthy") | {name: .metadata.name, status: .status.conditions, operation: .status.operationState.message}'
+        kubectl get pods -A | grep -vE 'Running|Completed' || true

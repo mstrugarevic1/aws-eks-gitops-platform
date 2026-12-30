@@ -1,0 +1,38 @@
+name: Connect to the cluster
+description: Reach the private EKS API through a node, with SSM port forwarding
+
+inputs:
+  cluster:
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Open the tunnel
+      shell: bash
+      env:
+        CLUSTER: ${{ inputs.cluster }}
+      run: |
+        endpoint="$(aws eks describe-cluster --name "$CLUSTER" --query cluster.endpoint --output text)"
+        host="${endpoint#https://}"
+        # A node of the managed group. Karpenter can remove its own nodes at any time.
+        group="$(aws eks describe-nodegroup --cluster-name "$CLUSTER" --nodegroup-name "$CLUSTER-default" \
+          --query 'nodegroup.resources.autoScalingGroups[0].name' --output text)"
+        node="$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names "$group" \
+          --query "AutoScalingGroups[0].Instances[?LifecycleState=='InService'] | [0].InstanceId" --output text)"
+
+        nohup aws ssm start-session --target "$node" \
+          --document-name AWS-StartPortForwardingSessionToRemoteHost \
+          --parameters "host=$host,portNumber=443,localPortNumber=8443" > "$RUNNER_TEMP/tunnel.log" 2>&1 &
+
+        aws eks update-kubeconfig --name "$CLUSTER" --alias "$CLUSTER"
+        # kubectl talks to the tunnel, and still checks the certificate of the real host.
+        kubectl config set-cluster "$(kubectl config view --minify -o jsonpath='{.clusters[0].name}')" \
+          --server=https://localhost:8443 --tls-server-name="$host"
+
+        for _ in {1..30}; do
+          if kubectl get nodes; then exit 0; fi
+          sleep 2
+        done
+        cat "$RUNNER_TEMP/tunnel.log"
+        exit 1

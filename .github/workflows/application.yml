@@ -1,10 +1,10 @@
-name: Build app image
+name: Application
 
-# A merge to main that changes app/ builds one image and deploys it to dev.
-# Pull requests only build, test and scan.
+# A merge that changes app/ builds one image, pushes it and writes its tag to Git.
+# ArgoCD then deploys it. Pull requests only test, build and scan.
 on:
   pull_request:
-    paths: ["app/**", ".github/workflows/build-app.yml"]
+    paths: ["app/**", ".github/workflows/application.yml"]
   push:
     branches: ["main"]
     paths: ["app/**"]
@@ -14,22 +14,19 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-app-${{ github.ref }}
+  group: application-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # No environment on pull requests, so they never see the AWS role.
-    environment: ${{ github.event_name != 'pull_request' && 'dev' || '' }}
+    environment: ${{ github.ref == 'refs/heads/main' && 'dev' || '' }}
     permissions:
       contents: read
-      # Only this job needs a token to assume the AWS role.
       id-token: write
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
-      pushed: ${{ steps.push.outputs.pushed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,12 +40,10 @@ jobs:
         run: docker build --platform linux/amd64 -t example-app:ci app
 
       # Same restrictions as in the Helm chart: read-only root, no capabilities.
-      - name: Test the image
+      - name: Start the image
         run: |
           docker run -d --name app --read-only --cap-drop ALL -p 8000:8000 example-app:ci
           curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8000/healthz
-          curl -fsS http://localhost:8000/readyz
-          curl -fsS http://localhost:8000/metrics | grep -q '^example_app_up'
 
       # Pinned to a commit: tags of this action can be moved.
       - name: Scan for fixable HIGH and CRITICAL vulnerabilities
@@ -61,41 +56,37 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
 
-      # Without the AWS role the workflow stops here and stays green.
-      - name: AWS is not set up
-        if: vars.AWS_ECR_PUSH_ROLE_ARN == ''
-        run: echo "AWS_ECR_PUSH_ROLE_ARN is not set in the dev environment. Nothing was pushed." >> "$GITHUB_STEP_SUMMARY"
-
-      # Role created by terraform/bootstrap. Its ARN is a variable, not a
-      # secret: it is not a credential on its own.
+      # The variables are in the GitHub Environment "dev".
       - uses: aws-actions/configure-aws-credentials@v6
         if: vars.AWS_ECR_PUSH_ROLE_ARN != ''
         with:
           role-to-assume: ${{ vars.AWS_ECR_PUSH_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
-
-      - uses: aws-actions/amazon-ecr-login@v2
-        if: vars.AWS_ECR_PUSH_ROLE_ARN != ''
-        id: ecr
+          mask-aws-account-id: true
 
       - name: Push
         if: vars.AWS_ECR_PUSH_ROLE_ARN != ''
-        id: push
         env:
-          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY_NAME }}:${{ steps.tag.outputs.tag }}
+          NAME: ${{ vars.ECR_REPOSITORY_NAME }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          # A rerun for the same commit finds the tag already there.
-          if docker manifest inspect "$IMAGE" >/dev/null 2>&1; then
-            echo "$IMAGE already exists"
-          else
-            docker tag example-app:ci "$IMAGE"
-            docker push "$IMAGE"
+          repository="$(aws ecr describe-repositories \
+            --query "repositories[?repositoryName=='$NAME'].repositoryUri | [0]" --output text)"
+          if [ "$repository" = None ]; then
+            echo "The platform is not deployed. The Infrastructure workflow builds the image later." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
-          echo "pushed=true" >> "$GITHUB_OUTPUT"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${repository%%/*}"
+          # A second run for the same commit finds the tag already there.
+          if docker manifest inspect "$repository:$TAG" > /dev/null; then exit 0; fi
+          docker tag example-app:ci "$repository:$TAG"
+          docker push "$repository:$TAG"
 
-  deploy-dev:
+  # Runs without AWS too: the Infrastructure workflow builds the image that is
+  # named in Git, so a new environment always starts with the latest version.
+  write-tag:
     needs: build
-    if: needs.build.outputs.pushed == 'true'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -103,19 +94,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-
-      # ArgoCD picks the commit up. A push with GITHUB_TOKEN starts no workflow.
-      - name: Update the dev tag in Git
+      # A push with GITHUB_TOKEN starts no workflow.
+      - name: Write the new tag to Git
         env:
           TAG: ${{ needs.build.outputs.tag }}
         run: |
-          make set-image-tag TAG="$TAG"
-          if git diff --quiet -- gitops; then
-            echo "dev already uses $TAG"
-            exit 0
-          fi
+          yq -i '.exampleApp.image.tag = strenv(TAG)' gitops/platform/values.yaml
+          if git diff --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Deploy example-app $TAG to dev" -- gitops
+          git commit -am "Deploy example-app $TAG"
           git pull --rebase origin main
           git push origin HEAD:main

@@ -163,6 +163,12 @@ resource "aws_iam_role_policy_attachment" "node_ecr" {
   role       = aws_iam_role.node.name
 }
 
+# GitHub Actions reaches the private EKS API through a node, with SSM.
+resource "aws_iam_role_policy_attachment" "node_ssm" {
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+  role       = aws_iam_role.node.name
+}
+
 # Small fixed group for Karpenter and system pods. Karpenter adds nodes for the
 # rest.
 resource "aws_eks_node_group" "this" {
@@ -186,6 +192,7 @@ resource "aws_eks_node_group" "this" {
     aws_iam_role_policy_attachment.node_worker,
     aws_iam_role_policy_attachment.node_cni,
     aws_iam_role_policy_attachment.node_ecr,
+    aws_iam_role_policy_attachment.node_ssm,
     # Nodes start with the pinned network add-ons.
     aws_eks_addon.vpc_cni,
     aws_eks_addon.kube_proxy,

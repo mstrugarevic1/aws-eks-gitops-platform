@@ -77,6 +77,9 @@ data "aws_iam_policy_document" "terraform_deploy_assume_role" {
 resource "aws_iam_role" "terraform_deploy" {
   name               = var.deploy_role_name
   assume_role_policy = data.aws_iam_policy_document.terraform_deploy_assume_role.json
+
+  # A deployment from zero takes about one hour.
+  max_session_duration = 7200
 }
 
 resource "aws_iam_role_policy_attachment" "terraform_deploy" {
@@ -84,9 +87,23 @@ resource "aws_iam_role_policy_attachment" "terraform_deploy" {
   policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
 }
 
-# PowerUserAccess has no IAM access. The stack creates IAM roles named after its
+# PowerUserAccess has no IAM access. The platform creates IAM roles named after its
 # prefix, so writes are limited to those and cannot change the roles above.
-data "aws_iam_policy_document" "terraform_deploy_iam" {
+# PowerUserAccess allows SSM sessions to every instance, so all others are denied.
+data "aws_iam_policy_document" "terraform_deploy" {
+  statement {
+    sid       = "OnlySessionsToClusterNodes"
+    effect    = "Deny"
+    actions   = ["ssm:StartSession"]
+    resources = ["arn:aws:ec2:*:*:instance/*"]
+
+    condition {
+      test     = "StringNotEquals"
+      variable = "aws:ResourceTag/aws:eks:cluster-name"
+      values   = [var.stack_name]
+    }
+  }
+
   statement {
     sid       = "ReadIam"
     actions   = ["iam:Get*", "iam:List*"]
@@ -105,8 +122,8 @@ data "aws_iam_policy_document" "terraform_deploy_iam" {
   }
 }
 
-resource "aws_iam_role_policy" "terraform_deploy_iam" {
-  name   = "manage-stack-iam"
+resource "aws_iam_role_policy" "terraform_deploy" {
+  name   = "platform"
   role   = aws_iam_role.terraform_deploy.id
-  policy = data.aws_iam_policy_document.terraform_deploy_iam.json
+  policy = data.aws_iam_policy_document.terraform_deploy.json
 }
