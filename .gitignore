@@ -4,15 +4,14 @@
 *.swp
 
 # Terraform local/generated files.
-# Root module lock files (terraform/stack, terraform/foundation) are committed
+# Root module lock files (terraform/platform, terraform/bootstrap) are committed
 # so provider versions are reproducible; only module-local ones are ignored.
 **/.terraform/
 terraform/modules/**/.terraform.lock.hcl
-terraform/environments/*.tfvars
-**/terraform.tfvars
+*.tfvars
 **/*.tfstate
 **/*.tfstate.*
-bootstrap/backend-*.hcl
+backend-*.hcl
 *.tfplan
 *.plan
 crash.log

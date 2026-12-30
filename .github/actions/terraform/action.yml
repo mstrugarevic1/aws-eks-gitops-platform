@@ -1,0 +1,41 @@
+name: Terraform for terraform/platform
+description: Log in to AWS, install Terraform and connect to the state
+
+inputs:
+  role:
+    required: true
+  region:
+    required: true
+  bucket:
+    required: true
+  tfvars:
+    description: Content of dev.tfvars
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: aws-actions/configure-aws-credentials@v6
+      with:
+        role-to-assume: ${{ inputs.role }}
+        aws-region: ${{ inputs.region }}
+        # The deployment role allows two hours, the plan role one.
+        role-duration-seconds: ${{ github.event_name == 'pull_request' && 3600 || 7200 }}
+        mask-aws-account-id: true
+
+    - uses: hashicorp/setup-terraform@v4
+      with:
+        terraform_version: "1.15.8"
+        terraform_wrapper: false
+
+    - name: Terraform init
+      shell: bash
+      working-directory: terraform/platform
+      env:
+        TFVARS: ${{ inputs.tfvars }}
+        BUCKET: ${{ inputs.bucket }}
+      run: |
+        printf '%s\n' "$TFVARS" > dev.auto.tfvars
+        terraform init -backend-config="bucket=$BUCKET" -backend-config="region=$AWS_REGION"
+        # The job already runs as the right role.
+        echo "TF_VAR_assume_deployment_role=false" >> "$GITHUB_ENV"

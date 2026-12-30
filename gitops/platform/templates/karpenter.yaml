@@ -1,0 +1,42 @@
+{{- if .Values.karpenter.enabled }}
+# Keep the policies in terraform/platform/policies aligned with this version.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ .Values.environment }}-karpenter
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    {{- include "platform.syncPolicy" . | nindent 4 }}
+    syncOptions:
+      - ServerSideApply=true
+  source:
+    repoURL: public.ecr.aws/karpenter
+    chart: karpenter
+    targetRevision: 1.15.5
+    helm:
+      valuesObject:
+        serviceAccount:
+          name: karpenter
+          annotations:
+            eks.amazonaws.com/role-arn: {{ .Values.aws.roles.karpenter }}
+        settings:
+          clusterName: {{ .Values.aws.clusterName }}
+          # Terraform names the queue after the cluster.
+          interruptionQueue: {{ .Values.aws.clusterName }}
+        controller:
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+{{- end }}

@@ -28,15 +28,25 @@ skip-check:
   # ECR repositories are encrypted with KMS: the repository uses the default
   # AES256 encryption.
   - CKV_AWS_136
-  # Secrets Manager secret uses a KMS CMK: the application secret uses the
-  # AWS-managed key.
-  - CKV_AWS_149
+  # CloudWatch log groups are encrypted with KMS: the EKS log group uses the
+  # default CloudWatch encryption.
+  - CKV_AWS_158
   # RDS IAM authentication is enabled: the application logs in with a password
   # from Secrets Manager.
   - CKV_AWS_161
   # RDS gets minor upgrades automatically: auto_minor_version_upgrade is not set
   # in the code; the provider default is true.
   - CKV_AWS_226
+  # CloudWatch log groups keep logs for a year: the EKS log group keeps them for
+  # 30 days to limit cost.
+  - CKV_AWS_338
+  # S3 access logging is enabled: the state bucket has no access logs.
+  - CKV_AWS_18
+  # S3 cross-region replication is enabled: the state bucket has versions, but no
+  # copy in another region.
+  - CKV_AWS_144
+  # S3 buckets are encrypted with KMS: the state bucket uses AES256.
+  - CKV_AWS_145
   # RDS Performance Insights is enabled: not enabled in the RDS module.
   - CKV_AWS_353
   # RDS Performance Insights is encrypted with a KMS CMK: Performance Insights is
@@ -54,8 +64,7 @@ skip-check:
   # RDS Postgres query logging is enabled: the instance uses the default parameter
   # group, which does not enable query logging.
   - CKV2_AWS_30
-  # Secrets Manager automatic rotation is enabled: the application secret is
-  # filled by scripts/configure-app-secret.sh and has no rotation.
-  - CKV2_AWS_57
   # RDS copies tags to snapshots: copy_tags_to_snapshot is not set.
   - CKV2_AWS_60
+  # S3 event notifications are enabled: nothing needs events from the state bucket.
+  - CKV2_AWS_62

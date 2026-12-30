@@ -1,0 +1,9 @@
+# Set by gitops/platform/templates/external-secrets-manifests.yaml.
+storeName: secret-store
+provider: {}
+database:
+  # Name or ARN of the secret with the username and password.
+  secret: ""
+  host: ""
+  port: 5432
+  name: ""

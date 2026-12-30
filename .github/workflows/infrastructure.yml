@@ -1,0 +1,95 @@
+name: Infrastructure
+
+# A pull request shows the plan. Apply is started by hand and brings everything up,
+# from an empty AWS account to the running application.
+on:
+  pull_request:
+    paths: ["terraform/platform/**", "terraform/modules/**", ".github/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  plan:
+    # Pull requests from forks and Dependabot get no secrets.
+    if: >-
+      github.event_name == 'pull_request' &&
+      vars.TF_PLAN_ROLE_ARN != '' &&
+      github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/terraform
+        with:
+          role: ${{ vars.TF_PLAN_ROLE_ARN }}
+          region: ${{ vars.AWS_REGION }}
+          bucket: ${{ vars.TF_STATE_BUCKET }}
+          tfvars: ${{ secrets.TFVARS }}
+      - name: Plan
+        run: terraform -chdir=terraform/platform plan -lock=false
+
+  apply:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 115
+    environment: dev-apply
+    # Never at the same time as Destroy.
+    concurrency:
+      group: platform
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The image can be built from an older commit.
+          fetch-depth: 0
+      - uses: ./.github/actions/terraform
+        with:
+          role: ${{ vars.TF_DEPLOY_ROLE_ARN }}
+          region: ${{ vars.AWS_REGION }}
+          bucket: ${{ vars.TF_STATE_BUCKET }}
+          tfvars: ${{ secrets.TFVARS }}
+
+      - name: Apply
+        run: terraform -chdir=terraform/platform apply -auto-approve
+
+      - name: Read the Terraform output
+        id: output
+        run: |
+          terraform -chdir=terraform/platform output -json gitops_values > "$RUNNER_TEMP/values.json"
+          jq -er '"cluster=\(.aws.clusterName)", "host=\(.exampleApp.host)", "repository=\(.exampleApp.image.repository)"' \
+            "$RUNNER_TEMP/values.json" >> "$GITHUB_OUTPUT"
+          yq -e '"tag=" + .exampleApp.image.tag' gitops/platform/values.yaml >> "$GITHUB_OUTPUT"
+
+      # A new ECR repository is empty. The tag names the commit to build from.
+      - name: Build the image if ECR does not have it
+        env:
+          REPOSITORY: ${{ steps.output.outputs.repository }}
+          TAG: ${{ steps.output.outputs.tag }}
+        run: |
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${REPOSITORY%%/*}"
+          if docker manifest inspect "$REPOSITORY:$TAG" > /dev/null; then exit 0; fi
+          git archive "${TAG#sha-}:app" | docker build --platform linux/amd64 -t "$REPOSITORY:$TAG" -
+          docker push "$REPOSITORY:$TAG"
+
+      - uses: ./.github/actions/connect
+        with:
+          cluster: ${{ steps.output.outputs.cluster }}
+
+      - uses: ./.github/actions/deploy
+        with:
+          values: ${{ runner.temp }}/values.json
+
+      # A new DNS record needs a few minutes.
+      - name: Call the application
+        env:
+          HOST: ${{ steps.output.outputs.host }}
+        run: |
+          curl -fsS --retry 60 --retry-all-errors --retry-delay 10 "https://$HOST/readyz"
+          echo "Running at https://$HOST" >> "$GITHUB_STEP_SUMMARY"

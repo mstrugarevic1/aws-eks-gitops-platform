@@ -62,17 +62,6 @@ variable "ecr_force_delete" {
   default     = false
 }
 
-variable "app_secret_name" {
-  type        = string
-  description = "Secrets Manager path for the application secret. Must match exampleApp.secretManagerPath in the GitOps environment config."
-}
-
-variable "app_secret_recovery_days" {
-  type        = number
-  description = "Secrets Manager recovery window in days. 0 deletes the secret immediately on destroy."
-  default     = 7
-}
-
 variable "admin_role_arns" {
   type        = list(string)
   description = "IAM roles with full access to the cluster."

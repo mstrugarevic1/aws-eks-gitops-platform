@@ -1,0 +1,80 @@
+{{- if .Values.vmStack.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ .Values.environment }}-observability-vm-stack
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: observability
+  syncPolicy:
+    {{- include "platform.syncPolicy" . | nindent 4 }}
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+  # The operator writes its own webhook certificate.
+  ignoreDifferences:
+    - kind: Secret
+      name: vm-operator-validation
+      jsonPointers:
+        - /data
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      name: vm-operator-admission
+      jqPathExpressions:
+        - .webhooks[]?.clientConfig.caBundle
+  sources:
+    - repoURL: https://victoriametrics.github.io/helm-charts/
+      chart: victoria-metrics-k8s-stack
+      targetRevision: 0.86.0
+      helm:
+        valueFiles:
+          - $values/gitops/values/vm-stack.yaml
+        valuesObject:
+          {{- with .Values.vmStack.values }}
+          {{- toYaml . | nindent 10 }}
+          {{- else }}
+          grafana:
+            serviceAccount:
+              annotations:
+                eks.amazonaws.com/role-arn: {{ .Values.aws.roles.grafanaCloudWatch }}
+            # Read by the CloudWatch datasource in gitops/observability.
+            env:
+              AWS_REGION: {{ .Values.aws.region }}
+          {{- if .Values.aws.alertEmails }}
+          # Sends warning and critical alerts to the SNS topic, which emails them.
+          alertmanager:
+            spec:
+              # The operator copies this annotation to the ServiceAccount it creates.
+              managedMetadata:
+                annotations:
+                  eks.amazonaws.com/role-arn: {{ .Values.aws.roles.alertmanager }}
+            config:
+              route:
+                receiver: blackhole
+                group_by: [alertname, namespace]
+                repeat_interval: 12h
+                routes:
+                  - receiver: sns
+                    matchers: ['severity=~"warning|critical"']
+              receivers:
+                - name: blackhole
+                - name: sns
+                  sns_configs:
+                    - topic_arn: {{ .Values.aws.alertsTopicArn }}
+                      sigv4:
+                        region: {{ .Values.aws.region }}
+                      send_resolved: true
+          {{- end }}
+          {{- end }}
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision | quote }}
+      ref: values
+{{- end }}

@@ -11,17 +11,6 @@ resource "aws_ecr_repository" "app" {
   }
 }
 
-# Created empty. `make configure-app-secret ENV=<env>` fills it, so
-# no credential ever reaches Terraform state.
-resource "aws_secretsmanager_secret" "app" {
-  name = var.app_secret_name
-
-  # 0 hard-deletes on destroy, so recreating in the same account does not collide
-  # with a secret still sitting in the recovery window. Anything above 0 keeps a
-  # recovery window and blocks an immediate recreate under the same name.
-  recovery_window_in_days = var.app_secret_recovery_days
-}
-
 data "aws_iam_policy_document" "cluster_assume_role" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -41,6 +30,13 @@ resource "aws_iam_role" "cluster" {
 resource "aws_iam_role_policy_attachment" "cluster" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
   role       = aws_iam_role.cluster.name
+}
+
+# EKS writes its logs to this name. Without the resource EKS creates the group
+# itself, and it stays after destroy with logs that never expire.
+resource "aws_cloudwatch_log_group" "cluster" {
+  name              = "/aws/eks/${var.name}/cluster"
+  retention_in_days = 30
 }
 
 resource "aws_eks_cluster" "this" {
@@ -64,7 +60,10 @@ resource "aws_eks_cluster" "this" {
     public_access_cidrs     = var.public_access_cidrs
   }
 
-  depends_on = [aws_iam_role_policy_attachment.cluster]
+  depends_on = [
+    aws_iam_role_policy_attachment.cluster,
+    aws_cloudwatch_log_group.cluster,
+  ]
 }
 
 locals {
@@ -164,6 +163,12 @@ resource "aws_iam_role_policy_attachment" "node_ecr" {
   role       = aws_iam_role.node.name
 }
 
+# GitHub Actions reaches the private EKS API through a node, with SSM.
+resource "aws_iam_role_policy_attachment" "node_ssm" {
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+  role       = aws_iam_role.node.name
+}
+
 # Small fixed group for Karpenter and system pods. Karpenter adds nodes for the
 # rest.
 resource "aws_eks_node_group" "this" {
@@ -187,6 +192,7 @@ resource "aws_eks_node_group" "this" {
     aws_iam_role_policy_attachment.node_worker,
     aws_iam_role_policy_attachment.node_cni,
     aws_iam_role_policy_attachment.node_ecr,
+    aws_iam_role_policy_attachment.node_ssm,
     # Nodes start with the pinned network add-ons.
     aws_eks_addon.vpc_cni,
     aws_eks_addon.kube_proxy,

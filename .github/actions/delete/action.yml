@@ -1,0 +1,41 @@
+name: Delete the platform
+description: Delete all Applications in reverse order and wait until their AWS resources are gone
+
+runs:
+  using: composite
+  steps:
+    # The load balancer, the volumes and the Karpenter nodes are not in the
+    # Terraform state. Each wave must be gone before the next one, so the
+    # controllers are still there to remove them.
+    - name: Delete the Applications in reverse order
+      shell: bash
+      run: |
+        crd="$(kubectl get crd applications.argoproj.io --ignore-not-found -o name)"
+        if [ -z "$crd" ]; then echo "ArgoCD is not installed"; exit 0; fi
+
+        # The root has no finalizer. It goes away alone and no longer recreates the others.
+        kubectl -n argocd delete application root --ignore-not-found
+
+        apps="$(kubectl -n argocd get applications -o json | jq -r '.items[]
+          | "\(.metadata.annotations["argocd.argoproj.io/sync-wave"]) \(.metadata.name)"')"
+        for wave in $(cut -d' ' -f1 <<< "$apps" | sort -rnu); do
+          names="$(awk -v wave="$wave" '$1 == wave { print $2 }' <<< "$apps")"
+          # Without Karpenter nothing removes its EC2 instances.
+          if grep -q -- '-karpenter$' <<< "$names"; then
+            kubectl wait nodeclaims --all --for=delete --timeout=15m
+          fi
+          echo "Wave $wave"
+          # Waits for the finalizer, which deletes the resources first.
+          xargs kubectl -n argocd delete application --timeout=15m <<< "$names"
+        done
+
+    # An error here stops the job before Terraform. Do not remove finalizers by
+    # hand: that leaves the AWS resource behind.
+    - name: Delete the volumes and check that nothing is left
+      shell: bash
+      run: |
+        kubectl -n observability delete pvc --all --timeout=10m
+        kubectl wait pv --all --for=delete --timeout=10m
+        kubectl wait ingress -A --all --for=delete --timeout=10m
+        services="$(kubectl get services -A --field-selector spec.type=LoadBalancer -o name)"
+        if [ -n "$services" ]; then echo "Load balancers are left: $services"; exit 1; fi

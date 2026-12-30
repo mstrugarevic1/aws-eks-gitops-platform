@@ -1,0 +1,46 @@
+{{- if .Values.externalDns.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ .Values.environment }}-external-dns
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    {{- include "platform.syncPolicy" . | nindent 4 }}
+  source:
+    repoURL: https://kubernetes-sigs.github.io/external-dns/
+    chart: external-dns
+    targetRevision: 1.24.0
+    helm:
+      valuesObject:
+        fullnameOverride: external-dns
+        provider:
+          name: aws
+        serviceAccount:
+          name: external-dns
+          annotations:
+            eks.amazonaws.com/role-arn: {{ .Values.aws.roles.externalDns }}
+        env:
+          - name: AWS_DEFAULT_REGION
+            value: {{ .Values.aws.region }}
+        sources:
+          - ingress
+        domainFilters:
+          - {{ .Values.aws.hostedZoneName }}
+        extraArgs:
+          - --zone-id-filter={{ .Values.aws.hostedZoneId }}
+        # Deletes records too, but only those it created: the owner ID is in a TXT
+        # record next to each one.
+        policy: sync
+        txtOwnerId: {{ .Values.aws.clusterName }}
+        # Reacts at once, so records are gone before destroy removes external-dns.
+        triggerLoopOnEvent: true
+{{- end }}

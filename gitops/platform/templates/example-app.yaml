@@ -1,0 +1,45 @@
+{{- if .Values.exampleApp.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ .Values.environment }}-example-app
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "20"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: example-app
+  syncPolicy:
+    {{- include "platform.syncPolicy" . | nindent 4 }}
+    syncOptions:
+      - CreateNamespace=true
+  source:
+    repoURL: {{ .Values.repoURL }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: gitops/example-app
+    helm:
+      valuesObject:
+        image:
+          repository: {{ .Values.exampleApp.image.repository }}
+          tag: {{ .Values.exampleApp.image.tag }}
+        config:
+          appEnv: {{ .Values.environment }}
+          logLevel: DEBUG
+        ingress:
+          # The Ingress needs the AWS Load Balancer Controller.
+          enabled: {{ .Values.awsLoadBalancerController.enabled }}
+          host: {{ .Values.exampleApp.host }}
+          certificateArn: {{ .Values.aws.certificateArn }}
+        metrics:
+          enabled: {{ .Values.vmStack.enabled }}
+        networkPolicy:
+          albCidrs:
+            {{- toYaml .Values.aws.publicSubnetCidrs | nindent 12 }}
+          databaseCidrs:
+            {{- toYaml .Values.aws.databaseSubnetCidrs | nindent 12 }}
+          metricsNamespace: observability
+{{- end }}

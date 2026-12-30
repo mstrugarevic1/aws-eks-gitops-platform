@@ -1,0 +1,107 @@
+# Default names, built from the release name, go over 63 characters. The operator
+# is a subchart and needs its own override.
+fullnameOverride: vm-stack
+victoria-metrics-operator:
+  fullnameOverride: vm-operator
+
+# Generates the Grafana admin password once, inside the cluster. The chart would
+# otherwise create a new one on every ArgoCD render.
+extraObjects:
+  - apiVersion: generators.external-secrets.io/v1alpha1
+    kind: Password
+    metadata:
+      name: grafana-admin
+    spec:
+      length: 32
+      symbols: 0
+      noUpper: false
+      allowRepeat: true
+      secretKeys:
+        - admin-password
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: grafana-admin
+    spec:
+      refreshPolicy: CreatedOnce
+      target:
+        name: grafana-admin
+        template:
+          mergePolicy: Merge
+          data:
+            admin-user: admin
+      dataFrom:
+        - sourceRef:
+            generatorRef:
+              apiVersion: generators.external-secrets.io/v1alpha1
+              kind: Password
+              name: grafana-admin
+
+grafana:
+  enabled: true
+  admin:
+    existingSecret: grafana-admin
+  # The VictoriaMetrics datasource uses the victoriametrics-metrics-datasource
+  # Grafana plugin; install it so the VM datasource (and the metric dashboards)
+  # work. Grafana downloads it at startup (needs egress through the NAT gateway).
+  plugins:
+    - victoriametrics-metrics-datasource
+  # Fixed name so the IRSA role trust can target this ServiceAccount.
+  serviceAccount:
+    create: true
+    name: grafana-cloudwatch
+  # The Application adds the role for CloudWatch. The Loki and CloudWatch
+  # datasources are in gitops/observability/grafana-datasources.yaml.
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL
+
+vmsingle:
+  enabled: true
+  spec:
+    retentionPeriod: "14d"
+    storage:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 20Gi
+
+vmagent:
+  enabled: true
+  spec:
+    scrapeInterval: 30s
+
+# Install the standard kube-prometheus recording and alerting rules as VMRule
+# objects. Made explicit so it does not depend on chart defaults.
+defaultRules:
+  create: true
+
+# vmalert evaluates the rules: it computes recording-rule series and writes them
+# back into vmsingle, and fires alerts to Alertmanager. selectAllByDefault picks
+# up every VMRule in the namespace.
+vmalert:
+  enabled: true
+  spec:
+    selectAllByDefault: true
+
+# Alerts are not sent anywhere unless alarm_email is set in dev.tfvars.
+alertmanager:
+  enabled: true
+
+# EKS does not expose these control plane components, so scraping them only causes
+# false alerts.
+kubeScheduler:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeEtcd:
+  enabled: false
+
+kube-state-metrics:
+  enabled: true
+
+prometheus-node-exporter:
+  enabled: true

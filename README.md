@@ -1,113 +1,65 @@
-# AWS EKS GitOps Platform — Multi-Environment
+# AWS EKS GitOps Platform
 
-This repository deploys isolated `dev`, `staging`, and `production` AWS
-environments using the same Terraform and GitOps architecture with
-environment-specific configuration.
+A personal practice project. It builds one environment, `dev`, on AWS: an EKS cluster
+with a PostgreSQL database, monitoring and a small application. The application is a
+message wall: write a message, and everybody sees it.
 
-This is a personal learning and practice project provided as-is. Review
-security, availability, and cost settings before using it outside disposable
-environments.
-
-Terraform provisions AWS infrastructure. ArgoCD manages Kubernetes add-ons and
-workloads after each EKS cluster exists. The sample application exists only to
-validate the platform end to end.
-
-## Overview
-
-Each environment has its own Terraform variables, Terraform backend, AWS
-resources, GitOps environment config, and rendered ArgoCD Applications.
-
-### Terraform
-
-- VPC, public, private, and database subnets
-- Routing and NAT
-- EKS cluster and managed node groups
-- AWS Client VPN
-- RDS PostgreSQL
-- ECR
-- Secrets Manager entries
-- IAM and IRSA roles
-- CloudWatch resources
-
-### ArgoCD
-
-- AWS Load Balancer Controller
-- Karpenter
-- External Secrets Operator
-- external-dns
-- metrics-server
-- Reloader
-- Grafana, VictoriaMetrics, Loki, and Grafana Alloy
-- sample application
+The same setup also runs on your computer with [kind](https://kind.sigs.k8s.io/), without
+AWS.
 
 ## Architecture
 
 ![AWS EKS GitOps platform architecture](docs/images/architecture.png)
 
-## Environments
+The diagram is older than the code and will be replaced.
 
-The environment list is defined in
-`gitops/environments/environments.json`.
+## How it works
 
-```text
-dev
-staging
-production
-```
+1. Terraform creates AWS: network, EKS, RDS, image registry, IAM roles, DNS records and
+   the VPN.
+2. The Infrastructure workflow installs ArgoCD and gives it the values from Terraform.
+   They are not in Git.
+3. ArgoCD installs everything in `gitops/` in a fixed order, and keeps the cluster the
+   same as Git.
+4. A merge that changes `app/` tests and builds a new image and writes its tag to Git.
+   ArgoCD deploys it.
+5. External Secrets copies the database password from AWS into the cluster. When it
+   changes, Reloader restarts the application.
 
-Terraform examples live in `terraform/environments/`. GitOps environment config
-lives in `gitops/environments/<env>/environment.json`.
+The Kubernetes API is private. People reach it through Client VPN, and GitHub Actions
+through an SSM session.
 
-## Deployment
+## What is in the cluster
 
-Use [docs/deployment.md](docs/deployment.md) for the complete deployment guide:
-prerequisites, required values, credentials, networking, commands, expected
-flow, verification, and the relevant failure checks.
+| Component | What it does |
+| --- | --- |
+| Karpenter | Adds and removes nodes |
+| AWS Load Balancer Controller | Creates the load balancer with HTTPS |
+| external-dns | Creates the DNS record |
+| External Secrets, Reloader | Bring the database password to the application |
+| metrics-server | CPU numbers for autoscaling |
+| VictoriaMetrics, Loki, Alloy, Grafana | Metrics, logs, alerts and dashboards |
+| example-app | The message wall |
 
-## Validation
+## Folders
 
-```bash
-make fmt-check
-make check
-make validate-offline
-```
+| Folder | What is in it |
+| --- | --- |
+| `.github/` | Workflows: Checks, Infrastructure, Application, Destroy |
+| `app/` | The application, its Dockerfile and tests |
+| `docs/` | Deployment guide and diagram |
+| `gitops/` | Everything ArgoCD installs |
+| `terraform/bootstrap/` | Run once per AWS account: state bucket, GitHub access, IAM roles |
+| `terraform/platform/` | The AWS infrastructure |
+| `terraform/modules/` | Parts used by `terraform/platform/` |
 
-The CI workflow also runs TFLint, Checkov, Ruff, ShellCheck, Helm lint,
-kubeconform, actionlint, markdownlint, and Gitleaks.
+In `gitops/`, `root.yaml` starts everything, `platform/` has one file per component, and
+`values/` has the longer settings. To turn a component off, set `enabled: false` in
+`gitops/platform/values.yaml`.
 
-## Documentation
+## Start here
 
-- [Deployment guide](docs/deployment.md): complete environment deployment path
-- [Sample application](app/README.md)
+Follow the [deployment guide](docs/deployment.md).
 
-## Cleanup
-
-Destroy Kubernetes-managed resources before Terraform-managed AWS resources:
-
-```bash
-make destroy-gitops ENV=dev
-make destroy ENV=dev
-```
-
-Destroy the Terraform backend only after the environment state is no longer
-needed:
-
-```bash
-./bootstrap/destroy-bootstrap.sh my-platform dev us-east-1 DELETE_TERRAFORM_BACKEND
-```
-
-## Before Deployment
-
-- Replace placeholder AWS account IDs, certificate ARNs, VPC IDs, role ARNs,
-  and image repository values before applying an environment.
-- Create the `production` Git branch or change the production GitOps
-  `targetRevision` to an immutable release tag or commit SHA before applying it.
-- Set `hosted_zone_name` and `app_domain_name` to a domain you own. The Route 53
-  zone must already exist in the target account.
-- Validate the full flow in real AWS accounts for `dev`, `staging`, and
-  `production`.
-
-## Disclaimer
-
-This repository is provided as-is. No guarantee is made regarding correctness,
-security, availability, compatibility, cost, or operational outcome.
+AWS costs money while it runs. This project comes without any guarantee, so review the
+settings before you use it for anything important.
